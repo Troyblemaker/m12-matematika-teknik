@@ -242,8 +242,8 @@ export default function Tab3SinusoidalSimulator({
   // Centerpiece SVG Dimensions & Padding (tuned for high-contrast readability on both mobile & desktop)
   const svgWidth = 860;
   const svgHeight = 410;
-  const padLeft = 72;
-  const padRight = 32;
+  const padLeft = 86;
+  const padRight = 34;
   const padTop = 36;
   const padBottom = 56;
   const innerW = svgWidth - padLeft - padRight;
@@ -285,7 +285,7 @@ export default function Tab3SinusoidalSimulator({
     return `${shiftedPathData} L ${lastX} ${zeroY.toFixed(2)} L ${firstX} ${zeroY.toFixed(2)} Z`;
   }, [shiftedPathData, plotPoints, zeroY]);
 
-  // Plottable sub-problems sorted by time with collision-free curve badges & borderless X-axis numbers
+  // Plottable sub-problems sorted by time with collision-free Y/X 2-decimal numbers & curve badges
   const plottableSubProblems = useMemo(() => {
     const rawList = solvedSubProblems
       .filter((sp) => sp.plotPoint !== null && sp.plotPoint.tMs >= 0 && sp.plotPoint.tMs <= maxTimeMs)
@@ -297,6 +297,8 @@ export default function Tab3SinusoidalSimulator({
           ...sp,
           x,
           y,
+          showYLabel: true,
+          adjYLabel: y,
           badgeCx: x,
           badgeCy: y - 18,
           xTextY: pt.yVal >= 0 ? zeroY + 20 : zeroY - 10,
@@ -306,7 +308,31 @@ export default function Tab3SinusoidalSimulator({
       })
       .sort((a, b) => a.x - b.x);
 
-    // 1. Keep curve letter badges clear of Y-axis and each other
+    // 1. Deduplicate identical Y-values and de-collide close Y-axis 2-decimal labels
+    const byY = [...rawList].sort((a, b) => a.y - b.y);
+    const placedYs: { rawY: number; adjY: number }[] = [];
+    for (const item of byY) {
+      if (placedYs.some((p) => Math.abs(p.rawY - item.y) < 0.8)) {
+        item.showYLabel = false;
+        continue;
+      }
+      let y = item.y;
+      for (let pass = 0; pass < 6; pass++) {
+        let moved = false;
+        for (const p of placedYs) {
+          if (Math.abs(y - p.adjY) < 15) {
+            y = y >= p.adjY ? p.adjY + 15.5 : p.adjY - 15.5;
+            moved = true;
+          }
+        }
+        if (!moved) break;
+      }
+      y = Math.max(padTop + 6, Math.min(svgHeight - padBottom - 6, y));
+      item.adjYLabel = y;
+      placedYs.push({ rawY: item.y, adjY: y });
+    }
+
+    // 2. Keep curve letter badges clear of Y-axis and each other
     const placedBadges: { cx: number; cy: number }[] = [];
     const allDots = rawList.map((r) => ({ x: r.x, y: r.y }));
     for (const item of rawList) {
@@ -344,14 +370,14 @@ export default function Tab3SinusoidalSimulator({
       placedBadges.push({ cx: item.badgeCx, cy: item.badgeCy });
     }
 
-    // 2. Stagger plain X-axis numbers ONLY if two answers are very close (< 38px)
+    // 3. Stagger plain 2-decimal X-axis numbers (e.g. "3.42ms") ONLY if two answers are close (< 58px)
     const placedBelow: { x: number; tier: number }[] = [];
     const placedAbove: { x: number; tier: number }[] = [];
     for (const item of rawList) {
       if (item.plotPoint!.tMs <= 0) continue;
       const pool = item.xSide === 'below' ? placedBelow : placedAbove;
       let tier = 0;
-      while (pool.some((p) => p.tier === tier && Math.abs(item.x - p.x) < 38)) {
+      while (pool.some((p) => p.tier === tier && Math.abs(item.x - p.x) < 58)) {
         tier++;
         if (tier > 3) break;
       }
@@ -848,12 +874,20 @@ export default function Tab3SinusoidalSimulator({
                   strokeWidth={1}
                 />
 
-                {/* Major Horizontal Gridlines (-A to +A) */}
+                {/* Major Horizontal Gridlines & Non-Colliding Y-Axis Scale Numbers */}
                 {majorVoltageFactors.map((factor) => {
                   const val = factor * analysis.amplitude;
                   const y = mapY(val);
                   const isZeroAxis = factor === 0;
                   const isPeak = Math.abs(factor) === 1.0;
+                  const isHalfOrMajor =
+                    isZeroAxis || isPeak || Math.abs(factor) === 0.5;
+                  const collidesWithAnswerY =
+                    showKeyMarkers &&
+                    plottableSubProblems.some(
+                      (sp) => sp.showYLabel && Math.abs(sp.adjYLabel - y) < 14
+                    );
+
                   return (
                     <g key={`major-h-${factor}`}>
                       <line
@@ -871,18 +905,20 @@ export default function Tab3SinusoidalSimulator({
                         strokeWidth={isZeroAxis ? 1.6 : 1}
                         strokeDasharray={isZeroAxis ? undefined : '4 4'}
                       />
-                      <text
-                        x={padLeft - 8}
-                        y={y + 4}
-                        textAnchor="end"
-                        className={`font-mono text-[12px] ${
-                          isZeroAxis || isPeak
-                            ? 'fill-[#f8fafc] font-bold'
-                            : 'fill-[#94a3b8]'
-                        }`}
-                      >
-                        {val.toFixed(1)} {unitSymbol}
-                      </text>
+                      {isHalfOrMajor && !collidesWithAnswerY && (
+                        <text
+                          x={padLeft - 10}
+                          y={y + 4}
+                          textAnchor="end"
+                          className={`font-mono text-[11px] ${
+                            isZeroAxis || isPeak
+                              ? 'fill-[#cbd5e1] font-semibold'
+                              : 'fill-[#64748b]'
+                          }`}
+                        >
+                          {isZeroAxis ? '0' : `${val.toFixed(2)}${unitSymbol}`}
+                        </text>
+                      )}
                     </g>
                   );
                 })}
@@ -902,7 +938,7 @@ export default function Tab3SinusoidalSimulator({
                         sp.plotPoint!.tMs > 0 &&
                         sp.xSide === 'below' &&
                         sp.xBadgeTier === 0 &&
-                        Math.abs(sp.x - x) < 22
+                        Math.abs(sp.x - x) < 30
                     );
                   const formattedTick =
                     niceTimeScale.decimals > 0
@@ -1001,15 +1037,16 @@ export default function Tab3SinusoidalSimulator({
                 {showKeyMarkers &&
                   plottableSubProblems.map((sp) => {
                     const pt = sp.plotPoint!;
-                    const cleanXNum = Number(pt.tMs.toFixed(2)).toString();
+                    const xValFormatted = `${pt.tMs.toFixed(2)}ms`;
+                    const yValFormatted = `${pt.yVal.toFixed(2)}${unitSymbol}`;
                     const clampedNumX = Math.max(
-                      padLeft + 14,
-                      Math.min(svgWidth - padRight - 14, sp.x)
+                      padLeft + 24,
+                      Math.min(svgWidth - padRight - 24, sp.x)
                     );
 
                     return (
                       <g key={sp.item.id}>
-                        {/* Horizontal dashed projection line from Y-axis to curve point */}
+                        {/* Horizontal dotted projection line from Y-axis to curve point */}
                         <line
                           x1={padLeft}
                           y1={sp.y}
@@ -1018,9 +1055,9 @@ export default function Tab3SinusoidalSimulator({
                           stroke={sp.color}
                           strokeWidth={1.5}
                           strokeDasharray="4 4"
-                          opacity={0.85}
+                          opacity={0.88}
                         />
-                        {/* Vertical dashed projection line from curve point to X-axis */}
+                        {/* Vertical dotted projection line from curve point to X-axis */}
                         <line
                           x1={sp.x}
                           y1={sp.y}
@@ -1029,8 +1066,47 @@ export default function Tab3SinusoidalSimulator({
                           stroke={sp.color}
                           strokeWidth={1.5}
                           strokeDasharray="4 4"
-                          opacity={0.85}
+                          opacity={0.88}
                         />
+
+                        {/* Dot directly on Y-Axis + 2-Decimal Number with Unit (e.g. 2.45A) */}
+                        <circle
+                          cx={padLeft}
+                          cy={sp.y}
+                          r={4}
+                          fill={sp.color}
+                          stroke="#070c17"
+                          strokeWidth={1.4}
+                        />
+                        {sp.showYLabel && (
+                          <>
+                            {Math.abs(sp.adjYLabel - sp.y) > 3 && (
+                              <line
+                                x1={padLeft - 8}
+                                y1={sp.adjYLabel}
+                                x2={padLeft - 2}
+                                y2={sp.y}
+                                stroke={sp.color}
+                                strokeWidth={1}
+                                opacity={0.75}
+                              />
+                            )}
+                            <text
+                              x={padLeft - 10}
+                              y={sp.adjYLabel + 4}
+                              textAnchor="end"
+                              fill={sp.color}
+                              paintOrder="stroke"
+                              stroke="#0b111e"
+                              strokeWidth={3.5}
+                              strokeLinejoin="round"
+                              className="font-mono text-[11px] font-bold"
+                            >
+                              {yValFormatted}
+                            </text>
+                          </>
+                        )}
+
                         {/* Glowing outer halo + crisp marker dot on curve */}
                         <circle
                           cx={sp.x}
@@ -1066,7 +1142,7 @@ export default function Tab3SinusoidalSimulator({
                           {sp.item.label}
                         </text>
 
-                        {/* Dot directly on X-Axis + Plain Number (NO Square Border Outline) */}
+                        {/* Dot directly on X-Axis + 2-Decimal Number with Unit (e.g. 8.00ms, NO Box Outline) */}
                         {pt.tMs > 0 && (
                           <g>
                             <circle
@@ -1086,9 +1162,9 @@ export default function Tab3SinusoidalSimulator({
                               stroke="#070c17"
                               strokeWidth={4}
                               strokeLinejoin="round"
-                              className="font-mono text-[11.5px] font-bold"
+                              className="font-mono text-[11px] font-bold"
                             >
-                              {cleanXNum}
+                              {xValFormatted}
                             </text>
                           </g>
                         )}

@@ -106,7 +106,7 @@ export default function PrintReportSheet({
   // ==========================================================================
   const svgW = 1040;
   const svgH = 490;
-  const padL = 90;
+  const padL = 98;
   const padR = 54;
   const padT = 50;
   const padB = 46;
@@ -171,12 +171,9 @@ export default function PrintReportSheet({
 
   const displayEquationComma = fmtCommaStr(analysis.equation);
 
-  // Plottable sub-problems with full collision-free Y-axis labels, letter badges, and X-axis pills
+  // Plottable sub-problems with collision-free 2-decimal Y/X numbers, dots, and curve badges
   const plottablePoints = useMemo(() => {
     if (!analysis.isValid) return [];
-    const fixedYs = [mapY(analysis.amplitude), zeroY, mapY(-analysis.amplitude)];
-    const ampTol = Math.max(1e-6, analysis.amplitude * 0.005);
-    const pillW = 96;
 
     const rawList = solvedSubProblems
       .filter((sp) => sp.plotPoint !== null && sp.plotPoint.tMs >= 0 && sp.plotPoint.tMs <= maxTimeMs)
@@ -184,40 +181,34 @@ export default function PrintReportSheet({
         const pt = sp.plotPoint!;
         const x = mapX(pt.tMs);
         const y = mapY(pt.yVal);
-        const matchesFixedY =
-          Math.abs(pt.yVal - analysis.amplitude) < ampTol ||
-          Math.abs(pt.yVal) < ampTol ||
-          Math.abs(pt.yVal + analysis.amplitude) < ampTol;
         return {
           ...sp,
           x,
           y,
-          showYLabel: !matchesFixedY,
+          showYLabel: true,
           adjYLabel: y,
           badgeCx: x,
           badgeCy: y - 21,
-          pillX: Math.max(
-            padL + 6,
-            Math.min(svgW - padR - pillW - 6, x - pillW / 2)
-          ),
-          pillY: zeroY + 28,
+          pillY: zeroY + 21,
           pillSide: pt.yVal >= 0 ? ('below' as const) : ('above' as const),
           xTier: 0,
         };
       });
 
-    // 1. De-collide Y-axis labels strictly against fixed (+A, 0, -A) and each other
-    const yLabelItems = rawList
-      .filter((item) => item.showYLabel)
-      .sort((a, b) => a.y - b.y);
-    const occupiedYs = [...fixedYs];
-    for (const item of yLabelItems) {
+    // 1. Deduplicate identical Y-values and de-collide close 2-decimal Y-axis labels
+    const byY = [...rawList].sort((a, b) => a.y - b.y);
+    const placedYs: { rawY: number; adjY: number }[] = [];
+    for (const item of byY) {
+      if (placedYs.some((p) => Math.abs(p.rawY - item.y) < 0.8)) {
+        item.showYLabel = false;
+        continue;
+      }
       let y = item.y;
       for (let pass = 0; pass < 6; pass++) {
         let moved = false;
-        for (const occ of occupiedYs) {
-          if (Math.abs(y - occ) < 17) {
-            y = y >= occ ? occ + 17.5 : occ - 17.5;
+        for (const p of placedYs) {
+          if (Math.abs(y - p.adjY) < 16.5) {
+            y = y >= p.adjY ? p.adjY + 17 : p.adjY - 17;
             moved = true;
           }
         }
@@ -225,7 +216,7 @@ export default function PrintReportSheet({
       }
       y = Math.max(padT + 8, Math.min(svgH - padB - 8, y));
       item.adjYLabel = y;
-      occupiedYs.push(y);
+      placedYs.push({ rawY: item.y, adjY: y });
     }
 
     // 2. Place letter circle badges ((b), (c), (d), (e)) clear of Y-axis, dots, and each other
@@ -271,7 +262,7 @@ export default function PrintReportSheet({
       placedBadges.push({ cx: item.badgeCx, cy: item.badgeCy });
     }
 
-    // 3. Stagger plain X-axis numbers ONLY when two answers are close (< 42px), placed opposite the curve
+    // 3. Stagger plain 2-decimal X-axis numbers (e.g. "3.42ms") ONLY when close (< 64px)
     const placedBelow: { x: number; tier: number }[] = [];
     const placedAbove: { x: number; tier: number }[] = [];
     for (const item of byXAll) {
@@ -279,7 +270,7 @@ export default function PrintReportSheet({
       const pool = item.pillSide === 'below' ? placedBelow : placedAbove;
       let tier = 0;
       while (
-        pool.some((p) => p.tier === tier && Math.abs(item.x - p.x) < 42)
+        pool.some((p) => p.tier === tier && Math.abs(item.x - p.x) < 64)
       ) {
         tier++;
         if (tier > 3) break;
@@ -574,51 +565,44 @@ export default function PrintReportSheet({
                   t (ms)
                 </text>
 
-                {/* Fixed Y-Axis Ticks: +A, 0, -A */}
-                <g>
-                  <line
-                    x1={padL - 5}
-                    y1={mapY(analysis.amplitude)}
-                    x2={padL + 5}
-                    y2={mapY(analysis.amplitude)}
-                    stroke="#cbd5e1"
-                    strokeWidth={1.5}
-                  />
-                  <text
-                    x={padL - 12}
-                    y={mapY(analysis.amplitude) + 4.5}
-                    textAnchor="end"
-                    className="fill-white font-mono text-[13.5px] font-bold"
-                  >
-                    {fmtComma(analysis.amplitude, 1)}
-                  </text>
-
-                  <text
-                    x={padL - 12}
-                    y={zeroY + 4.5}
-                    textAnchor="end"
-                    className="fill-slate-300 font-mono text-[13px] font-bold"
-                  >
-                    0
-                  </text>
-
-                  <line
-                    x1={padL - 5}
-                    y1={mapY(-analysis.amplitude)}
-                    x2={padL + 5}
-                    y2={mapY(-analysis.amplitude)}
-                    stroke="#cbd5e1"
-                    strokeWidth={1.5}
-                  />
-                  <text
-                    x={padL - 12}
-                    y={mapY(-analysis.amplitude) + 4.5}
-                    textAnchor="end"
-                    className="fill-white font-mono text-[13.5px] font-bold"
-                  >
-                    {fmtComma(-analysis.amplitude, 1)}
-                  </text>
-                </g>
+                {/* Responsive Y-Axis Scale Ticks (-A, -0.5A, 0, +0.5A, +A), Auto-Yielding to Colored Answer Labels */}
+                {[1, 0.5, 0, -0.5, -1].map((factor) => {
+                  const val = factor * analysis.amplitude;
+                  const y = mapY(val);
+                  const isZero = factor === 0;
+                  const isPeak = Math.abs(factor) === 1;
+                  const collidesWithAnswerY = plottablePoints.some(
+                    (sp) => sp.showYLabel && Math.abs(sp.adjYLabel - y) < 15.5
+                  );
+                  return (
+                    <g key={`yscale-${factor}`}>
+                      {!isZero && (
+                        <line
+                          x1={padL - 4.5}
+                          y1={y}
+                          x2={padL + 4.5}
+                          y2={y}
+                          stroke="#94a3b8"
+                          strokeWidth={1.4}
+                        />
+                      )}
+                      {!collidesWithAnswerY && (
+                        <text
+                          x={padL - 11}
+                          y={y + 4.5}
+                          textAnchor="end"
+                          className={`font-mono ${
+                            isPeak || isZero
+                              ? 'fill-slate-200 text-[12px] font-bold'
+                              : 'fill-slate-400 text-[11px] font-semibold'
+                          }`}
+                        >
+                          {isZero ? '0' : `${val.toFixed(2)}${unitSymbol}`}
+                        </text>
+                      )}
+                    </g>
+                  );
+                })}
 
                 {/* Flexible Responsive X-Axis Scale Tick Marks & Plain Numbers (No Box Outline) */}
                 {niceTimeScale.ticks
@@ -630,11 +614,11 @@ export default function PrintReportSheet({
                         sp.plotPoint!.tMs > 0 &&
                         sp.pillSide === 'below' &&
                         sp.xTier === 0 &&
-                        Math.abs(sp.x - x) < 24
+                        Math.abs(sp.x - x) < 32
                     );
                     const formattedScaleTick =
                       niceTimeScale.decimals > 0
-                        ? tVal.toFixed(niceTimeScale.decimals).replace('.', ',')
+                        ? tVal.toFixed(niceTimeScale.decimals)
                         : String(Math.round(tVal));
 
                     return (
@@ -712,44 +696,12 @@ export default function PrintReportSheet({
                 {/* ALL DYNAMIC SUB-PROBLEM POINTS PLOTTED ON HERO GRAPH */}
                 {plottablePoints.map((sp) => {
                   const pt = sp.plotPoint!;
+                  const yValFormatted = `${pt.yVal.toFixed(2)}${unitSymbol}`;
+                  const xValFormatted = `${pt.tMs.toFixed(2)}ms`;
 
                   return (
                     <g key={sp.item.id}>
-                      {/* Y-axis dynamic colored tick & non-duplicate label */}
-                      <line
-                        x1={padL - 5}
-                        y1={sp.y}
-                        x2={padL + 5}
-                        y2={sp.y}
-                        stroke={sp.color}
-                        strokeWidth={1.8}
-                      />
-                      {sp.showYLabel && (
-                        <>
-                          {Math.abs(sp.adjYLabel - sp.y) > 4 && (
-                            <line
-                              x1={padL - 10}
-                              y1={sp.adjYLabel}
-                              x2={padL - 4}
-                              y2={sp.y}
-                              stroke={sp.color}
-                              strokeWidth={1}
-                              opacity={0.75}
-                            />
-                          )}
-                          <text
-                            x={padL - 13}
-                            y={sp.adjYLabel + 4.5}
-                            textAnchor="end"
-                            fill={sp.color}
-                            className="font-mono text-[12.5px] font-bold"
-                          >
-                            {fmtComma(pt.yVal, 2)}
-                          </text>
-                        </>
-                      )}
-
-                      {/* Horizontal & Vertical Dashed Projection Lines */}
+                      {/* Horizontal & Vertical Dotted Projection Lines */}
                       <line
                         x1={padL}
                         y1={sp.y}
@@ -769,7 +721,45 @@ export default function PrintReportSheet({
                         strokeDasharray="5 4"
                       />
 
-                      {/* Glowing Halo + Dot Marker */}
+                      {/* Dot Directly on Y-Axis + Plain Colored 2-Decimal Number with Unit (e.g. 2.45A) */}
+                      <circle
+                        cx={padL}
+                        cy={sp.y}
+                        r={4.5}
+                        fill={sp.color}
+                        stroke="#0b111e"
+                        strokeWidth={1.6}
+                      />
+                      {sp.showYLabel && (
+                        <>
+                          {Math.abs(sp.adjYLabel - sp.y) > 3.5 && (
+                            <line
+                              x1={padL - 9}
+                              y1={sp.adjYLabel}
+                              x2={padL - 3}
+                              y2={sp.y}
+                              stroke={sp.color}
+                              strokeWidth={1}
+                              opacity={0.75}
+                            />
+                          )}
+                          <text
+                            x={padL - 11}
+                            y={sp.adjYLabel + 4.2}
+                            textAnchor="end"
+                            fill={sp.color}
+                            paintOrder="stroke"
+                            stroke="#0b111e"
+                            strokeWidth={4}
+                            strokeLinejoin="round"
+                            className="font-mono text-[12px] font-extrabold"
+                          >
+                            {yValFormatted}
+                          </text>
+                        </>
+                      )}
+
+                      {/* Glowing Halo + Dot Marker on Curve */}
                       <circle
                         cx={sp.x}
                         cy={sp.y}
@@ -805,7 +795,7 @@ export default function PrintReportSheet({
                         {sp.item.label}
                       </text>
 
-                      {/* Dot Directly on X-Axis + Plain Colored Number (NO Square Border Outline) */}
+                      {/* Dot Directly on X-Axis + Plain Colored 2-Decimal Number with Unit (e.g. 3.42ms, NO Box Outline) */}
                       {pt.tMs > 0 && (
                         <g>
                           <circle
@@ -817,7 +807,7 @@ export default function PrintReportSheet({
                             strokeWidth={1.6}
                           />
                           <text
-                            x={Math.max(padL + 16, Math.min(svgW - padR - 16, sp.x))}
+                            x={Math.max(padL + 26, Math.min(svgW - padR - 26, sp.x))}
                             y={sp.pillY}
                             textAnchor="middle"
                             fill={sp.color}
@@ -825,9 +815,9 @@ export default function PrintReportSheet({
                             stroke="#0b111e"
                             strokeWidth={4.5}
                             strokeLinejoin="round"
-                            className="font-mono text-[12.5px] font-extrabold"
+                            className="font-mono text-[12px] font-extrabold"
                           >
-                            {Number(pt.tMs.toFixed(2)).toString().replace('.', ',')}
+                            {xValFormatted}
                           </text>
                         </g>
                       )}
