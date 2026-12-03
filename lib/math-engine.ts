@@ -1204,8 +1204,15 @@ export function solveSubProblems(
 
   const varName = analysis.quantityType === 'i' ? 'i' : 'v';
   const unit = analysis.unitSymbol;
-  const phiSign = analysis.phiRadSigned >= 0 ? '+' : '-';
+  const fn = analysis.waveType;
+  const cleanOmega = analysis.omegaInput.trim().replace(/\s+/g, '');
   const absPhiStr = fmtDecTrim11(parsedPhiDec);
+  const phiTerm =
+    analysis.phaseSign === '0' || parsedPhiDec.isZero()
+      ? ''
+      : analysis.phaseSign === '+'
+      ? ` + ${absPhiStr}`
+      : ` - ${absPhiStr}`;
   const omegaStrShort = omegaDec.toFixed(4);
   let plotColorIdx = 0;
 
@@ -1221,6 +1228,16 @@ export function solveSubProblems(
       const periodMsStr = fmtDecTrim11(periodMsDec);
       const freqStr = fmtDecTrim11(freqHzDec);
       const phiDeg11 = fmtDec11(phiDegSignedDec);
+      const omegaLine = /[πpi*/+-]/i.test(cleanOmega)
+        ? `ω = ${cleanOmega} = ${fmtDec11(omegaDec)} rad/s`
+        : `ω = ${cleanOmega} rad/s`;
+      const phiSteps = phiSignedDec.isZero()
+        ? [`φ = 0 rad = 0°`]
+        : [
+            `φ = ${fmtDecTrim11(phiSignedDec)} × (180° / π)`,
+            `φ = ${phiDeg11}° (${analysis.phiDmsFormatted})`,
+          ];
+
       return {
         item,
         color: '#22d3ee',
@@ -1228,10 +1245,10 @@ export function solveSubProblems(
         shortAnswerText: `T = ${periodMsDec.toFixed(2)} ms | f = ${freqHzDec.toFixed(2)} Hz | φ = ${phiDegSignedDec.toFixed(2)}°`,
         formulaLine: `T = 2π/ω, f = 1/T, φ = ${fmtDecTrim11(phiSignedDec)} × 180°/π`,
         detailSteps: [
-          `ω = ${analysis.omegaInput} = ${fmtDec11(omegaDec)} rad/s`,
-          `T = 2π / ${analysis.omegaInput} = ${periodSStr} s (${periodMsStr} ms)`,
-          `f = 1 / T = ${freqStr} Hz`,
-          `φ = ${fmtDecTrim11(phiSignedDec)} × (180° / π) = ${phiDeg11}° (${analysis.phiDmsFormatted})`,
+          omegaLine,
+          `T = 2π / ${cleanOmega} = ${periodSStr} s (${periodMsStr} ms)`,
+          `f = 1 / ${periodSStr} = ${freqStr} Hz`,
+          ...phiSteps,
         ],
         plotPoint: null,
       };
@@ -1244,24 +1261,39 @@ export function solveSubProblems(
       const tMs = Number.isFinite(item.timeValueMs) ? Number(item.timeValueMs) : 0;
       const tMsDec = new Decimal(tMs);
       const tSecDec = tMsDec.dividedBy(1000);
-      const totalRadDec = omegaDec.times(tSecDec).plus(phiSignedDec);
-      const yDec =
-        analysis.waveType === 'cos'
-          ? ampDec.times(Decimal.cos(totalRadDec))
-          : ampDec.times(Decimal.sin(totalRadDec));
+      const omegaTimesTDec = omegaDec.times(tSecDec);
+      const totalRadDec = omegaTimesTDec.plus(phiSignedDec);
+      const trigValDec =
+        fn === 'cos' ? Decimal.cos(totalRadDec) : Decimal.sin(totalRadDec);
+      const yDec = ampDec.times(trigValDec);
       const yVal = yDec.toNumber();
       const y11 = fmtDec11(yDec);
+      const tMsStr = fmtDecTrim11(tMsDec);
+      const tSecStr = fmtDecTrim11(tSecDec);
+      const trigFormatted = trigValDec.isNegative()
+        ? `(${fmtDec11(trigValDec)})`
+        : fmtDec11(trigValDec);
+
+      const steps: string[] = [
+        `t = ${tMsStr} ms = ${tSecStr} s`,
+        `${varName}(${tSecStr}) = ${analysis.amplitude} ${fn}(${cleanOmega}(${tSecStr})${phiTerm})`,
+      ];
+      if (tMs !== 0 && phiTerm !== '') {
+        steps.push(`= ${analysis.amplitude} ${fn}(${fmtDec11(omegaTimesTDec)}${phiTerm})`);
+      }
+      steps.push(
+        `= ${analysis.amplitude} ${fn}(${fmtDec11(totalRadDec)})`,
+        `= ${analysis.amplitude} × ${trigFormatted}`,
+        `= ${y11} ${unit}`
+      );
+
       return {
         item,
         color,
         answerText: `${y11} ${unit}`,
         shortAnswerText: `${yDec.toFixed(3)} ${unit}`,
-        formulaLine: `${varName}(${fmtDecTrim11(tSecDec)}) = ${analysis.amplitude} ${analysis.waveType}(${fmtDec11(totalRadDec)} rad)`,
-        detailSteps: [
-          `${varName}(${fmtDecTrim11(tSecDec)}) = ${analysis.amplitude} ${analysis.waveType}(${omegaStrShort} × ${fmtDecTrim11(tSecDec)} ${phiSign} ${absPhiStr})`,
-          `= ${analysis.amplitude} ${analysis.waveType}(${fmtDec11(totalRadDec)} rad)`,
-          `= ${y11} ${unit}`,
-        ],
+        formulaLine: `${varName}(${tSecStr}) = ${analysis.amplitude} ${fn}(${fmtDec11(totalRadDec)} rad)`,
+        detailSteps: steps,
         plotPoint: {
           tMs,
           yVal,
@@ -1280,11 +1312,12 @@ export function solveSubProblems(
         return {
           item,
           color,
-          answerText: `Melebihi Amplitudo (|${target}| > ${analysis.amplitude} ${unit})`,
+          answerText: `|${target}| > ${analysis.amplitude} ${unit}`,
           shortAnswerText: `>|A|`,
-          formulaLine: `|Target| > Amplitudo A (${analysis.amplitude} ${unit})`,
+          formulaLine: `|${target}| > ${analysis.amplitude} ${unit}`,
           detailSteps: [
-            `Target ${target} ${unit} berada di luar rentang [-${analysis.amplitude}, +${analysis.amplitude}] ${unit}.`,
+            `${analysis.amplitude} ${fn}(${cleanOmega}t${phiTerm}) = ${target}`,
+            `|${target}| > ${analysis.amplitude} ${unit} (∅)`,
           ],
           plotPoint: null,
           isError: true,
@@ -1293,10 +1326,12 @@ export function solveSubProblems(
 
       const targetDec = new Decimal(target);
       const ratioDec = Decimal.max(-1, Decimal.min(1, targetDec.dividedBy(ampDec)));
+      const ratioStr = fmtDecTrim11(ratioDec);
+      const invFn = fn === 'cos' ? 'arccos' : 'arcsin';
       let invRadDec: Decimal;
       let theta1Dec: Decimal;
       let theta2Dec: Decimal;
-      if (analysis.waveType === 'sin') {
+      if (fn === 'sin') {
         invRadDec = Decimal.asin(ratioDec);
         theta1Dec = positiveModulo2PiDecimal(invRadDec.minus(phiSignedDec));
         theta2Dec = positiveModulo2PiDecimal(DECIMAL_PI.minus(invRadDec).minus(phiSignedDec));
@@ -1305,12 +1340,28 @@ export function solveSubProblems(
         theta1Dec = positiveModulo2PiDecimal(invRadDec.minus(phiSignedDec));
         theta2Dec = positiveModulo2PiDecimal(invRadDec.neg().minus(phiSignedDec));
       }
-      const minThetaDec = Decimal.min(theta1Dec, theta2Dec);
+      const useBranch1 = theta1Dec.lte(theta2Dec);
+      const minThetaDec = useBranch1 ? theta1Dec : theta2Dec;
       const tSecDec = minThetaDec.dividedBy(omegaDec);
       const tMsDec = tSecDec.times(1000);
       const tMs = tMsDec.toNumber();
       const tMs11 = fmtDec11(tMsDec);
       const tSec11 = fmtDec11(tSecDec);
+
+      const branchLines = useBranch1
+        ? [
+            `${cleanOmega}t${phiTerm} = ${invFn}(${ratioStr})`,
+            `${cleanOmega}t${phiTerm} = ${fmtDec11(invRadDec)}`,
+          ]
+        : fn === 'sin'
+        ? [
+            `${cleanOmega}t${phiTerm} = π - ${invFn}(${ratioStr})`,
+            `${cleanOmega}t${phiTerm} = ${fmtDec11(DECIMAL_PI.minus(invRadDec))}`,
+          ]
+        : [
+            `${cleanOmega}t${phiTerm} = 2π - ${invFn}(${ratioStr})`,
+            `${cleanOmega}t${phiTerm} = ${fmtDec11(twoPiDec.minus(invRadDec))}`,
+          ];
 
       return {
         item,
@@ -1319,8 +1370,11 @@ export function solveSubProblems(
         shortAnswerText: `${tMsDec.toFixed(3)} ms`,
         formulaLine: `t = ${fmtDec11(minThetaDec)} / ${omegaStrShort}`,
         detailSteps: [
-          `${analysis.waveType}(${analysis.omegaInput}t ${phiSign} ${absPhiStr}) = ${target} / ${analysis.amplitude} = ${fmtDecTrim11(ratioDec)}`,
-          `arc${analysis.waveType}(${fmtDecTrim11(ratioDec)}) = ${fmtDec11(invRadDec)} rad → θ_min = ${fmtDec11(minThetaDec)} rad`,
+          `${analysis.amplitude} ${fn}(${cleanOmega}t${phiTerm}) = ${target}`,
+          `${fn}(${cleanOmega}t${phiTerm}) = ${target} / ${analysis.amplitude} = ${ratioStr}`,
+          ...branchLines,
+          `${cleanOmega}t = ${fmtDec11(minThetaDec)}`,
+          `t = ${fmtDec11(minThetaDec)} / ${cleanOmega}`,
           `t = ${tSec11} s = ${tMs11} ms`,
         ],
         plotPoint: {
@@ -1334,7 +1388,7 @@ export function solveSubProblems(
     }
 
     if (item.type === 'time_at_max') {
-      const peakAngleDec = analysis.waveType === 'cos' ? new Decimal(0) : halfPiDec;
+      const peakAngleDec = fn === 'cos' ? new Decimal(0) : halfPiDec;
       const thetaMaxDec = positiveModulo2PiDecimal(peakAngleDec.minus(phiSignedDec));
       const tSecDec = thetaMaxDec.dividedBy(omegaDec);
       const tMsDec = tSecDec.times(1000);
@@ -1347,11 +1401,14 @@ export function solveSubProblems(
         color,
         answerText: `${tMs11} ms (+${analysis.amplitude} ${unit})`,
         shortAnswerText: `${tMsDec.toFixed(3)} ms (+${analysis.amplitude} ${unit})`,
-        formulaLine: `t_max = (${analysis.waveType === 'cos' ? '0' : 'π/2'} - (${fmtDecTrim11(phiSignedDec)})) / ${analysis.omegaInput}`,
+        formulaLine: `t_max = (${fn === 'cos' ? '0' : 'π/2'} - (${fmtDecTrim11(phiSignedDec)})) / ${cleanOmega}`,
         detailSteps: [
-          `Syarat Maksimum (+A): sudut fase = ${analysis.waveType === 'cos' ? '0 rad' : 'π/2 rad'}`,
-          `θ_max = ${fmtDec11(thetaMaxDec)} rad`,
-          `t_max = ${tSec11} s = ${tMs11} ms`,
+          `${analysis.amplitude} ${fn}(${cleanOmega}t${phiTerm}) = ${analysis.amplitude}`,
+          `${fn}(${cleanOmega}t${phiTerm}) = 1`,
+          `${cleanOmega}t${phiTerm} = ${fn === 'cos' ? '0' : 'π/2'}`,
+          `${cleanOmega}t = ${fmtDec11(thetaMaxDec)}`,
+          `t = ${fmtDec11(thetaMaxDec)} / ${cleanOmega}`,
+          `t = ${tSec11} s = ${tMs11} ms`,
         ],
         plotPoint: {
           tMs,
@@ -1364,8 +1421,7 @@ export function solveSubProblems(
     }
 
     if (item.type === 'time_at_min') {
-      const troughAngleDec =
-        analysis.waveType === 'cos' ? DECIMAL_PI : threeHalfPiDec;
+      const troughAngleDec = fn === 'cos' ? DECIMAL_PI : threeHalfPiDec;
       const thetaMinDec = positiveModulo2PiDecimal(troughAngleDec.minus(phiSignedDec));
       const tSecDec = thetaMinDec.dividedBy(omegaDec);
       const tMsDec = tSecDec.times(1000);
@@ -1378,11 +1434,14 @@ export function solveSubProblems(
         color,
         answerText: `${tMs11} ms (-${analysis.amplitude} ${unit})`,
         shortAnswerText: `${tMsDec.toFixed(3)} ms (-${analysis.amplitude} ${unit})`,
-        formulaLine: `t_min = (${analysis.waveType === 'cos' ? 'π' : '3π/2'} - (${fmtDecTrim11(phiSignedDec)})) / ${analysis.omegaInput}`,
+        formulaLine: `t_min = (${fn === 'cos' ? 'π' : '3π/2'} - (${fmtDecTrim11(phiSignedDec)})) / ${cleanOmega}`,
         detailSteps: [
-          `Syarat Minimum (-A): sudut fase = ${analysis.waveType === 'cos' ? 'π rad' : '3π/2 rad'}`,
-          `θ_min = ${fmtDec11(thetaMinDec)} rad`,
-          `t_min = ${tSec11} s = ${tMs11} ms`,
+          `${analysis.amplitude} ${fn}(${cleanOmega}t${phiTerm}) = -${analysis.amplitude}`,
+          `${fn}(${cleanOmega}t${phiTerm}) = -1`,
+          `${cleanOmega}t${phiTerm} = ${fn === 'cos' ? 'π' : '3π/2'}`,
+          `${cleanOmega}t = ${fmtDec11(thetaMinDec)}`,
+          `t = ${fmtDec11(thetaMinDec)} / ${cleanOmega}`,
+          `t = ${tSec11} s = ${tMs11} ms`,
         ],
         plotPoint: {
           tMs,
@@ -1396,14 +1455,23 @@ export function solveSubProblems(
 
     // 'time_at_zero': first zero crossing for t > 0
     const zeroAnglesDec =
-      analysis.waveType === 'cos'
+      fn === 'cos'
         ? [halfPiDec, threeHalfPiDec]
         : [new Decimal(0), DECIMAL_PI];
     const candidatesDec = zeroAnglesDec.map((z) => {
       const mod = positiveModulo2PiDecimal(z.minus(phiSignedDec));
       return mod.lessThan('1e-12') ? DECIMAL_PI : mod;
     });
-    const thetaZeroDec = Decimal.min(candidatesDec[0], candidatesDec[1]);
+    const pickFirst = candidatesDec[0].lte(candidatesDec[1]);
+    const thetaZeroDec = pickFirst ? candidatesDec[0] : candidatesDec[1];
+    const zeroSym =
+      fn === 'cos'
+        ? pickFirst
+          ? 'π/2'
+          : '3π/2'
+        : pickFirst
+        ? '0'
+        : 'π';
     const tSecDec = thetaZeroDec.dividedBy(omegaDec);
     const tMsDec = tSecDec.times(1000);
     const tMs = tMsDec.toNumber();
@@ -1415,10 +1483,14 @@ export function solveSubProblems(
       color,
       answerText: `${tMs11} ms (0 ${unit})`,
       shortAnswerText: `${tMsDec.toFixed(3)} ms (0 ${unit})`,
-      formulaLine: `t_zero = ${fmtDec11(thetaZeroDec)} / ${analysis.omegaInput}`,
+      formulaLine: `t_zero = ${fmtDec11(thetaZeroDec)} / ${cleanOmega}`,
       detailSteps: [
-        `Syarat Zero Crossing (${varName} = 0): θ = ${fmtDec11(thetaZeroDec)} rad`,
-        `t_zero = ${tSec11} s = ${tMs11} ms`,
+        `${analysis.amplitude} ${fn}(${cleanOmega}t${phiTerm}) = 0`,
+        `${fn}(${cleanOmega}t${phiTerm}) = 0`,
+        `${cleanOmega}t${phiTerm} = ${zeroSym}`,
+        `${cleanOmega}t = ${fmtDec11(thetaZeroDec)}`,
+        `t = ${fmtDec11(thetaZeroDec)} / ${cleanOmega}`,
+        `t = ${tSec11} s = ${tMs11} ms`,
       ],
       plotPoint: {
         tMs,

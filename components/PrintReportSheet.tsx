@@ -1039,14 +1039,14 @@ export default function PrintReportSheet({
             </div>
           </div>
 
-          {/* TIER 2: Full-Width Uraian Langkah Perhitungan Lengkap (11-Decimal Derivations) */}
+          {/* TIER 2: Full-Width Penyelesaian Rumus Soal (Pure Vertical Math Steps, No Prose Text) */}
           <div className="bg-white border border-slate-200 rounded-xl p-3 shadow-sm">
             <div className="border-b-2 border-cyan-600 pb-1 mb-2 flex items-center justify-between">
               <h3 className="text-[10.5px] font-extrabold text-slate-900">
-                Uraian Langkah Perhitungan Lengkap (Presisi 11 Desimal)
+                Penyelesaian Rumus Soal ({solvedSubProblems.map((s) => s.item.label).join(', ')})
               </h3>
               <span className="text-[7.5px] font-mono text-slate-500">
-                Rumus Substitusi &amp; Hasil Eksak
+                Presisi 11 Desimal
               </span>
             </div>
 
@@ -1065,22 +1065,28 @@ export default function PrintReportSheet({
                   style={{ borderTopColor: sp.color }}
                   className="border border-slate-200 border-t-[3px] rounded-lg p-2 bg-slate-50/50 space-y-1 min-w-0"
                 >
-                  <div className="text-[8px] font-extrabold text-slate-900 border-b border-slate-200 pb-0.5 leading-tight">
-                    ({sp.item.label}) {sp.item.prompt}
+                  <div
+                    className="font-mono text-[8.5px] font-extrabold border-b border-slate-200 pb-0.5 leading-tight"
+                    style={{ color: sp.item.type === 'params' ? '#0e7490' : '#0f172a' }}
+                  >
+                    ({sp.item.label})
                   </div>
-                  <div className="font-mono text-[7.4px] text-slate-800 space-y-0.5 leading-snug break-words">
-                    {sp.detailSteps.map((line, i) => (
-                      <div
-                        key={i}
-                        className={
-                          i === sp.detailSteps.length - 1
-                            ? 'font-bold text-slate-950 pt-0.5'
-                            : ''
-                        }
-                      >
-                        {fmtCommaStr(line)}
-                      </div>
-                    ))}
+                  <div className="font-mono text-[7.3px] text-slate-800 space-y-0.5 leading-snug break-words tabular-nums">
+                    {sp.detailSteps.map((line, i) => {
+                      const isFinal =
+                        sp.item.type === 'params' ||
+                        i === sp.detailSteps.length - 1;
+                      return (
+                        <div
+                          key={i}
+                          className={
+                            isFinal ? 'font-bold text-slate-950' : ''
+                          }
+                        >
+                          {fmtCommaStr(line)}
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
               ))}

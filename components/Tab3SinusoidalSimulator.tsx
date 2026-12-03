@@ -1725,19 +1725,32 @@ export default function Tab3SinusoidalSimulator({
                   className="cafe-input w-full px-3 py-2 sm:py-1.5 text-base sm:text-xs rounded-lg placeholder-[#9ca3af]/40"
                 />
 
-                {/* Row 3: Live Computed Result (11-Decimal Precision) & Formula Preview */}
-                <div className="flex flex-col gap-1 px-3 py-2.5 rounded-lg bg-[#18181c] border border-white/[0.08] font-mono min-w-0 overflow-hidden">
-                  <span className="text-[11px] text-[#9ca3af] break-words leading-relaxed">
-                    {sp.formulaLine}
-                  </span>
-                  <div
-                    className={`text-xs sm:text-[13px] font-bold tabular-nums break-words leading-snug ${
-                      sp.isError ? 'text-red-400' : ''
-                    }`}
-                    style={!sp.isError ? { color: sp.color } : undefined}
-                  >
-                    = {sp.answerText}
-                  </div>
+                {/* Row 3: Vertical Top-to-Bottom Formula Derivation (Zero Prose Text) */}
+                <div className="flex flex-col gap-0.5 px-3 py-2.5 rounded-lg bg-[#18181c] border border-white/[0.08] font-mono tabular-nums min-w-0 overflow-hidden">
+                  {sp.detailSteps.map((stepLine, idx) => {
+                    const isFinalStep =
+                      sp.item.type === 'params' ||
+                      idx === sp.detailSteps.length - 1;
+                    return (
+                      <div
+                        key={idx}
+                        className={`break-words leading-relaxed ${
+                          sp.isError
+                            ? 'text-xs text-red-400 font-bold'
+                            : isFinalStep
+                            ? 'text-xs sm:text-[13px] font-bold'
+                            : 'text-[11.5px] text-[#c4c9cf]'
+                        }`}
+                        style={
+                          !sp.isError && isFinalStep
+                            ? { color: sp.color }
+                            : undefined
+                        }
+                      >
+                        {stepLine}
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             ))}
