@@ -17,6 +17,7 @@ import {
 import {
   buildDefaultSubProblems,
   evaluateWaveAt,
+  generateNiceTimeTicks,
   generateWaveformPoints,
   solveSinusoidal,
   solveSubProblems,
@@ -284,29 +285,85 @@ export default function Tab3SinusoidalSimulator({
     return `${shiftedPathData} L ${lastX} ${zeroY.toFixed(2)} L ${firstX} ${zeroY.toFixed(2)} Z`;
   }, [shiftedPathData, plotPoints, zeroY]);
 
-  // Plottable sub-problems sorted by time for clean badge staggering
+  // Plottable sub-problems sorted by time with collision-free curve badges & borderless X-axis numbers
   const plottableSubProblems = useMemo(() => {
-    const list = solvedSubProblems
+    const rawList = solvedSubProblems
       .filter((sp) => sp.plotPoint !== null && sp.plotPoint.tMs >= 0 && sp.plotPoint.tMs <= maxTimeMs)
-      .map((sp) => ({
-        ...sp,
-        x: mapX(sp.plotPoint!.tMs),
-        y: mapY(sp.plotPoint!.yVal),
-      }))
+      .map((sp) => {
+        const pt = sp.plotPoint!;
+        const x = mapX(pt.tMs);
+        const y = mapY(pt.yVal);
+        return {
+          ...sp,
+          x,
+          y,
+          badgeCx: x,
+          badgeCy: y - 18,
+          xTextY: pt.yVal >= 0 ? zeroY + 20 : zeroY - 10,
+          xSide: pt.yVal >= 0 ? ('below' as const) : ('above' as const),
+          xBadgeTier: 0,
+        };
+      })
       .sort((a, b) => a.x - b.x);
 
-    // Assign vertical stagger tiers (0, 1, 2) for X-axis pills so neighboring badges never overlap
-    const placed: { x: number; tier: number }[] = [];
-    return list.map((sp) => {
-      let tier = 0;
-      for (const prev of placed) {
-        if (Math.abs(sp.x - prev.x) < 96 && prev.tier === tier) {
-          tier = (tier + 1) % 3;
+    // 1. Keep curve letter badges clear of Y-axis and each other
+    const placedBadges: { cx: number; cy: number }[] = [];
+    const allDots = rawList.map((r) => ({ x: r.x, y: r.y }));
+    for (const item of rawList) {
+      const isPositive = item.plotPoint!.yVal >= 0;
+      const nearYAxis = item.x < padLeft + 20;
+      const candidates = nearYAxis
+        ? [
+            { cx: padLeft + 18, cy: isPositive ? item.y + 14 : item.y - 14 },
+            { cx: padLeft + 18, cy: isPositive ? item.y - 16 : item.y + 16 },
+            { cx: padLeft + 28, cy: item.y },
+          ]
+        : [
+            { cx: item.x, cy: isPositive ? item.y - 20 : item.y + 20 },
+            { cx: item.x, cy: isPositive ? item.y + 20 : item.y - 20 },
+            { cx: item.x + 20, cy: isPositive ? item.y - 15 : item.y + 15 },
+            { cx: item.x - 20, cy: isPositive ? item.y - 15 : item.y + 15 },
+          ];
+      let chosen = candidates[0];
+      for (const cand of candidates) {
+        const cx = Math.max(padLeft + 14, Math.min(svgWidth - padRight - 14, cand.cx));
+        const cy = Math.max(padTop + 12, Math.min(svgHeight - padBottom - 12, cand.cy));
+        const hitsBadge = placedBadges.some((b) => Math.hypot(cx - b.cx, cy - b.cy) < 24);
+        const hitsOtherDot = allDots.some(
+          (d) =>
+            (Math.abs(d.x - item.x) > 0.5 || Math.abs(d.y - item.y) > 0.5) &&
+            Math.hypot(cx - d.x, cy - d.y) < 17
+        );
+        if (!hitsBadge && !hitsOtherDot) {
+          chosen = { cx, cy };
+          break;
         }
       }
-      placed.push({ x: sp.x, tier });
-      return { ...sp, xBadgeTier: tier };
-    });
+      item.badgeCx = Math.max(padLeft + 14, Math.min(svgWidth - padRight - 14, chosen.cx));
+      item.badgeCy = Math.max(padTop + 12, Math.min(svgHeight - padBottom - 12, chosen.cy));
+      placedBadges.push({ cx: item.badgeCx, cy: item.badgeCy });
+    }
+
+    // 2. Stagger plain X-axis numbers ONLY if two answers are very close (< 38px)
+    const placedBelow: { x: number; tier: number }[] = [];
+    const placedAbove: { x: number; tier: number }[] = [];
+    for (const item of rawList) {
+      if (item.plotPoint!.tMs <= 0) continue;
+      const pool = item.xSide === 'below' ? placedBelow : placedAbove;
+      let tier = 0;
+      while (pool.some((p) => p.tier === tier && Math.abs(item.x - p.x) < 38)) {
+        tier++;
+        if (tier > 3) break;
+      }
+      item.xBadgeTier = tier;
+      item.xTextY =
+        item.xSide === 'below'
+          ? zeroY + 20 + tier * 15
+          : zeroY - 11 - tier * 15;
+      pool.push({ x: item.x, tier });
+    }
+
+    return rawList;
   }, [solvedSubProblems, maxTimeMs, yLimit]);
 
   // Evaluate Custom Time Input (supports any arbitrary time value in ms or s)
@@ -475,17 +532,11 @@ export default function Tab3SinusoidalSimulator({
     }
   };
 
-  // Grid ticks scaled cleanly to maxTimeMs
-  const majorTimeTicks = useMemo(() => {
-    if (!analysis.isValid || analysis.periodMs <= 0) return [];
-    const totalCycles = maxTimeMs / analysis.periodMs;
-    const stepFrac = totalCycles > 2 ? 0.25 : 0.125;
-    const arr: { frac: number; tMs: number }[] = [];
-    for (let f = 0; f <= totalCycles + 0.001; f += stepFrac) {
-      arr.push({ frac: Number(f.toFixed(3)), tMs: f * analysis.periodMs });
-    }
-    return arr;
-  }, [analysis, maxTimeMs]);
+  // Flexible, responsive X-axis scale ticks adapting automatically to maxTimeMs
+  const niceTimeScale = useMemo(
+    () => generateNiceTimeTicks(maxTimeMs, 10),
+    [maxTimeMs]
+  );
 
   const majorVoltageFactors = [-1.0, -0.75, -0.5, -0.25, 0, 0.25, 0.5, 0.75, 1.0];
 
@@ -836,63 +887,87 @@ export default function Tab3SinusoidalSimulator({
                   );
                 })}
 
-                {/* Major Vertical Time Gridlines */}
-                {majorTimeTicks.map((tk) => {
-                  const x = mapX(tk.tMs);
-                  const isFullPeriod = Math.abs(tk.frac - 1.0) < 0.01;
-                  const isQuarter =
-                    Math.abs((tk.frac * 4) - Math.round(tk.frac * 4)) < 0.01;
+                {/* Flexible Responsive X-Axis Scale Gridlines & Numbers */}
+                {niceTimeScale.ticks.map((tVal) => {
+                  const x = mapX(tVal);
+                  const isFullPeriod =
+                    analysis.periodMs > 0 &&
+                    tVal > 0 &&
+                    Math.abs(tVal - analysis.periodMs) < niceTimeScale.step * 0.08;
+                  const collidesWithAnswerOnZero =
+                    showKeyMarkers &&
+                    tVal > 0 &&
+                    plottableSubProblems.some(
+                      (sp) =>
+                        sp.plotPoint!.tMs > 0 &&
+                        sp.xSide === 'below' &&
+                        sp.xBadgeTier === 0 &&
+                        Math.abs(sp.x - x) < 22
+                    );
+                  const formattedTick =
+                    niceTimeScale.decimals > 0
+                      ? tVal.toFixed(niceTimeScale.decimals)
+                      : String(Math.round(tVal));
+
                   return (
-                    <g key={`major-v-${tk.frac}`}>
-                      <line
-                        x1={x}
-                        y1={padTop}
-                        x2={x}
-                        y2={svgHeight - padBottom}
-                        stroke={
-                          isFullPeriod
-                            ? 'rgba(53, 255, 146, 0.5)'
-                            : isQuarter
-                            ? 'rgba(148, 163, 184, 0.2)'
-                            : 'rgba(148, 163, 184, 0.09)'
-                        }
-                        strokeWidth={isFullPeriod ? 1.5 : 1}
-                        strokeDasharray="3 3"
-                      />
-                      <line
-                        x1={x}
-                        y1={zeroY - 4}
-                        x2={x}
-                        y2={zeroY + 4}
-                        stroke="rgba(226, 232, 240, 0.55)"
-                        strokeWidth={1.2}
-                      />
+                    <g key={`scale-v-${tVal}`}>
+                      {tVal > 0 && (
+                        <line
+                          x1={x}
+                          y1={padTop}
+                          x2={x}
+                          y2={svgHeight - padBottom}
+                          stroke={
+                            isFullPeriod
+                              ? 'rgba(53, 255, 146, 0.42)'
+                              : 'rgba(148, 163, 184, 0.14)'
+                          }
+                          strokeWidth={isFullPeriod ? 1.4 : 1}
+                          strokeDasharray="3 3"
+                        />
+                      )}
+                      {tVal > 0 && (
+                        <line
+                          x1={x}
+                          y1={zeroY - 4}
+                          x2={x}
+                          y2={zeroY + 4}
+                          stroke="rgba(226, 232, 240, 0.65)"
+                          strokeWidth={1.3}
+                        />
+                      )}
+                      {/* Scale number along X-axis (zeroY) when not colliding with an answer number */}
+                      {tVal > 0 && !collidesWithAnswerOnZero && (
+                        <text
+                          x={x}
+                          y={zeroY + 18}
+                          textAnchor="middle"
+                          paintOrder="stroke"
+                          stroke="#070c17"
+                          strokeWidth={3.5}
+                          strokeLinejoin="round"
+                          className={`font-mono text-[11px] ${
+                            isFullPeriod
+                              ? 'fill-[#35ff92] font-bold'
+                              : 'fill-[#94a3b8]'
+                          }`}
+                        >
+                          {formattedTick}
+                        </text>
+                      )}
+                      {/* Full bottom scale ruler for easy reference */}
                       <text
                         x={x}
-                        y={svgHeight - padBottom + 18}
+                        y={svgHeight - padBottom + 19}
                         textAnchor="middle"
-                        className={`font-mono text-[11.5px] ${
+                        className={`font-mono text-[11px] ${
                           isFullPeriod
                             ? 'fill-[#35ff92] font-bold'
-                            : isQuarter
-                            ? 'fill-[#e2e8f0]'
                             : 'fill-[#94a3b8]'
                         }`}
                       >
-                        {tk.tMs.toFixed(1)}
+                        {formattedTick}
                       </text>
-                      {isQuarter && (
-                        <text
-                          x={x}
-                          y={svgHeight - padBottom + 33}
-                          textAnchor="middle"
-                          className={`font-mono text-[10.5px] ${
-                            isFullPeriod ? 'fill-[#35ff92]' : 'fill-[#64748b]'
-                          }`}
-                        >
-                          ({tk.frac}T)
-                        </text>
-                      )}
                     </g>
                   );
                 })}
@@ -926,15 +1001,10 @@ export default function Tab3SinusoidalSimulator({
                 {showKeyMarkers &&
                   plottableSubProblems.map((sp) => {
                     const pt = sp.plotPoint!;
-                    const badgeW = 92;
-                    const badgeH = 22;
-                    const badgeY =
-                      sp.y > zeroY
-                        ? zeroY - 28 - sp.xBadgeTier * 24
-                        : zeroY + 8 + sp.xBadgeTier * 24;
-                    const clampedBadgeX = Math.max(
-                      padLeft + 4,
-                      Math.min(svgWidth - padRight - badgeW - 4, sp.x - badgeW / 2)
+                    const cleanXNum = Number(pt.tMs.toFixed(2)).toString();
+                    const clampedNumX = Math.max(
+                      padLeft + 14,
+                      Math.min(svgWidth - padRight - 14, sp.x)
                     );
 
                     return (
@@ -961,7 +1031,7 @@ export default function Tab3SinusoidalSimulator({
                           strokeDasharray="4 4"
                           opacity={0.85}
                         />
-                        {/* Glowing outer halo + crisp marker dot */}
+                        {/* Glowing outer halo + crisp marker dot on curve */}
                         <circle
                           cx={sp.x}
                           cy={sp.y}
@@ -977,18 +1047,18 @@ export default function Tab3SinusoidalSimulator({
                           stroke="#070c17"
                           strokeWidth={2}
                         />
-                        {/* Sub-problem letter badge directly above/below the dot */}
+                        {/* Sub-problem letter badge near curve dot */}
                         <circle
-                          cx={sp.x}
-                          cy={sp.y > padTop + 28 ? sp.y - 18 : sp.y + 18}
+                          cx={sp.badgeCx}
+                          cy={sp.badgeCy}
                           r={10.5}
                           fill="#0b111e"
                           stroke={sp.color}
                           strokeWidth={1.6}
                         />
                         <text
-                          x={sp.x}
-                          y={sp.y > padTop + 28 ? sp.y - 14 : sp.y + 22}
+                          x={sp.badgeCx}
+                          y={sp.badgeCy + 4}
                           textAnchor="middle"
                           fill={sp.color}
                           className="font-mono text-[11.5px] font-bold"
@@ -996,26 +1066,32 @@ export default function Tab3SinusoidalSimulator({
                           {sp.item.label}
                         </text>
 
-                        {/* Axis Time / Value Callout Pill */}
-                        <rect
-                          x={clampedBadgeX}
-                          y={badgeY}
-                          width={badgeW}
-                          height={badgeH}
-                          rx={5}
-                          fill="rgba(11, 17, 30, 0.92)"
-                          stroke={sp.color}
-                          strokeWidth={1.2}
-                        />
-                        <text
-                          x={clampedBadgeX + badgeW / 2}
-                          y={badgeY + 14.5}
-                          textAnchor="middle"
-                          fill={sp.color}
-                          className="font-mono text-[10.5px] font-bold"
-                        >
-                          ({sp.item.label}) {pt.tMs === 0 ? `${pt.yVal.toFixed(2)}${unitSymbol}` : `${pt.tMs.toFixed(2)}ms`}
-                        </text>
+                        {/* Dot directly on X-Axis + Plain Number (NO Square Border Outline) */}
+                        {pt.tMs > 0 && (
+                          <g>
+                            <circle
+                              cx={sp.x}
+                              cy={zeroY}
+                              r={4.2}
+                              fill={sp.color}
+                              stroke="#070c17"
+                              strokeWidth={1.5}
+                            />
+                            <text
+                              x={clampedNumX}
+                              y={sp.xTextY}
+                              textAnchor="middle"
+                              fill={sp.color}
+                              paintOrder="stroke"
+                              stroke="#070c17"
+                              strokeWidth={4}
+                              strokeLinejoin="round"
+                              className="font-mono text-[11.5px] font-bold"
+                            >
+                              {cleanXNum}
+                            </text>
+                          </g>
+                        )}
                       </g>
                     );
                   })}

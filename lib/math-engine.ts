@@ -1502,3 +1502,39 @@ export function solveSubProblems(
     };
   });
 }
+
+/**
+ * Generates clean, human-readable 1-2-5 nice-step X-axis ticks across [0, maxTimeMs]
+ * that scale flexibly for any frequency, period, or sub-problem time horizon.
+ */
+export function generateNiceTimeTicks(
+  maxTimeMs: number,
+  targetCount = 10
+): { step: number; decimals: number; ticks: number[] } {
+  if (!Number.isFinite(maxTimeMs) || maxTimeMs <= 0) {
+    return { step: 5, decimals: 0, ticks: [0, 5, 10, 15, 20] };
+  }
+
+  const rawStep = maxTimeMs / Math.max(2, targetCount);
+  const exp = Math.floor(Math.log10(rawStep));
+  const base = Math.pow(10, exp);
+  const norm = rawStep / base;
+
+  let niceMult = 1;
+  if (norm <= 1.5) niceMult = 1;
+  else if (norm <= 3.5) niceMult = 2;
+  else if (norm <= 7.5) niceMult = 5;
+  else niceMult = 10;
+
+  const step = niceMult * base;
+  const stepExp = Math.floor(Math.log10(step) + 1e-9);
+  const decimals = stepExp < 0 ? Math.min(4, Math.abs(stepExp)) : 0;
+
+  const ticks: number[] = [];
+  const count = Math.floor((maxTimeMs + step * 1e-6) / step);
+  for (let i = 0; i <= count; i++) {
+    ticks.push(Number((i * step).toFixed(decimals + 2)));
+  }
+
+  return { step, decimals, ticks };
+}

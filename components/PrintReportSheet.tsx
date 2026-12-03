@@ -1,7 +1,11 @@
 'use client';
 
 import React, { useMemo } from 'react';
-import { solveSinusoidal, solveSubProblems } from '@/lib/math-engine';
+import {
+  generateNiceTimeTicks,
+  solveSinusoidal,
+  solveSubProblems,
+} from '@/lib/math-engine';
 import {
   AngleLogEntry,
   ArithmeticLogEntry,
@@ -267,17 +271,15 @@ export default function PrintReportSheet({
       placedBadges.push({ cx: item.badgeCx, cy: item.badgeCy });
     }
 
-    // 3. Stagger X-axis time pills ONLY for t > 0, placed on the empty side opposite the curve
-    const placedBelow: { pillX: number; tier: number }[] = [];
-    const placedAbove: { pillX: number; tier: number }[] = [];
+    // 3. Stagger plain X-axis numbers ONLY when two answers are close (< 42px), placed opposite the curve
+    const placedBelow: { x: number; tier: number }[] = [];
+    const placedAbove: { x: number; tier: number }[] = [];
     for (const item of byXAll) {
       if (item.plotPoint!.tMs <= 0) continue;
       const pool = item.pillSide === 'below' ? placedBelow : placedAbove;
       let tier = 0;
       while (
-        pool.some(
-          (p) => p.tier === tier && Math.abs(item.pillX - p.pillX) < pillW + 8
-        )
+        pool.some((p) => p.tier === tier && Math.abs(item.x - p.x) < 42)
       ) {
         tier++;
         if (tier > 3) break;
@@ -285,24 +287,19 @@ export default function PrintReportSheet({
       item.xTier = tier;
       item.pillY =
         item.pillSide === 'below'
-          ? zeroY + 29 + tier * 26
-          : zeroY - 30 - tier * 26;
-      pool.push({ pillX: item.pillX, tier });
+          ? zeroY + 21 + tier * 16
+          : zeroY - 11 - tier * 16;
+      pool.push({ x: item.x, tier });
     }
 
     return rawList;
   }, [analysis, solvedSubProblems, maxTimeMs, yLimit]);
 
-  const xAxisQuarterTicks = useMemo(() => {
-    if (!analysis.isValid || analysis.periodMs <= 0) return [];
-    const totalCycles = maxTimeMs / analysis.periodMs;
-    const stepFrac = totalCycles > 2 ? 0.5 : 0.25;
-    const arr: number[] = [];
-    for (let f = stepFrac; f <= totalCycles + 0.001; f += stepFrac) {
-      arr.push(f * analysis.periodMs);
-    }
-    return arr;
-  }, [analysis, maxTimeMs]);
+  // Flexible, responsive X-axis scale ticks adapting automatically to maxTimeMs
+  const niceTimeScale = useMemo(
+    () => generateNiceTimeTicks(maxTimeMs, 10),
+    [maxTimeMs]
+  );
 
   const effectiveWaveformLogs = useMemo(() => {
     if (waveformLogs.length > 0) return waveformLogs;
@@ -518,18 +515,20 @@ export default function PrintReportSheet({
                   );
                 })}
 
-                {/* Vertical Graticule Gridlines */}
-                {xAxisQuarterTicks.map((tVal) => (
-                  <line
-                    key={`v-${tVal}`}
-                    x1={mapX(tVal)}
-                    y1={padT}
-                    x2={mapX(tVal)}
-                    y2={svgH - padB}
-                    stroke="rgba(148, 163, 184, 0.18)"
-                    strokeWidth={1.1}
-                  />
-                ))}
+                {/* Flexible Vertical Graticule Gridlines */}
+                {niceTimeScale.ticks
+                  .filter((tVal) => tVal > 0)
+                  .map((tVal) => (
+                    <line
+                      key={`v-${tVal}`}
+                      x1={mapX(tVal)}
+                      y1={padT}
+                      x2={mapX(tVal)}
+                      y2={svgH - padB}
+                      stroke="rgba(148, 163, 184, 0.14)"
+                      strokeWidth={1}
+                    />
+                  ))}
 
                 {/* Main Y Axis with Top Arrow */}
                 <line
@@ -621,38 +620,50 @@ export default function PrintReportSheet({
                   </text>
                 </g>
 
-                {/* X-Axis Quarter-Cycle Tick Numbers */}
-                {xAxisQuarterTicks.map((tVal) => {
-                  const x = mapX(tVal);
-                  return (
-                    <g key={`xtick-${tVal}`}>
-                      <line
-                        x1={x}
-                        y1={zeroY - 5}
-                        x2={x}
-                        y2={zeroY + 5}
-                        stroke="#cbd5e1"
-                        strokeWidth={1.5}
-                      />
-                      <rect
-                        x={x - 19}
-                        y={zeroY + 7}
-                        width={38}
-                        height={18}
-                        rx={4}
-                        fill="rgba(11, 17, 30, 0.88)"
-                      />
-                      <text
-                        x={x}
-                        y={zeroY + 20}
-                        textAnchor="middle"
-                        className="fill-slate-200 font-mono text-[12.5px] font-semibold"
-                      >
-                        {Number(tVal.toFixed(1))}
-                      </text>
-                    </g>
-                  );
-                })}
+                {/* Flexible Responsive X-Axis Scale Tick Marks & Plain Numbers (No Box Outline) */}
+                {niceTimeScale.ticks
+                  .filter((tVal) => tVal > 0)
+                  .map((tVal) => {
+                    const x = mapX(tVal);
+                    const collidesWithAnswerLabel = plottablePoints.some(
+                      (sp) =>
+                        sp.plotPoint!.tMs > 0 &&
+                        sp.pillSide === 'below' &&
+                        sp.xTier === 0 &&
+                        Math.abs(sp.x - x) < 24
+                    );
+                    const formattedScaleTick =
+                      niceTimeScale.decimals > 0
+                        ? tVal.toFixed(niceTimeScale.decimals).replace('.', ',')
+                        : String(Math.round(tVal));
+
+                    return (
+                      <g key={`xtick-${tVal}`}>
+                        <line
+                          x1={x}
+                          y1={zeroY - 4.5}
+                          x2={x}
+                          y2={zeroY + 4.5}
+                          stroke="#cbd5e1"
+                          strokeWidth={1.4}
+                        />
+                        {!collidesWithAnswerLabel && (
+                          <text
+                            x={x}
+                            y={zeroY + 19}
+                            textAnchor="middle"
+                            paintOrder="stroke"
+                            stroke="#0b111e"
+                            strokeWidth={4}
+                            strokeLinejoin="round"
+                            className="fill-slate-300 font-mono text-[12px] font-semibold"
+                          >
+                            {formattedScaleTick}
+                          </text>
+                        )}
+                      </g>
+                    );
+                  })}
 
                 {/* Area Fill + Reference Wave + Measured Cyan Wave */}
                 <path d={measuredAreaPath} fill="url(#printHeroWaveGrad)" />
@@ -701,8 +712,6 @@ export default function PrintReportSheet({
                 {/* ALL DYNAMIC SUB-PROBLEM POINTS PLOTTED ON HERO GRAPH */}
                 {plottablePoints.map((sp) => {
                   const pt = sp.plotPoint!;
-                  const badgeW = 96;
-                  const badgeH = 22;
 
                   return (
                     <g key={sp.item.id}>
@@ -796,37 +805,29 @@ export default function PrintReportSheet({
                         {sp.item.label}
                       </text>
 
-                      {/* Short X-Axis Callout Pill (for t > 0, placed on empty side opposite curve) */}
+                      {/* Dot Directly on X-Axis + Plain Colored Number (NO Square Border Outline) */}
                       {pt.tMs > 0 && (
                         <g>
-                          <line
-                            x1={sp.x}
-                            y1={zeroY}
-                            x2={sp.x}
-                            y2={sp.pillSide === 'below' ? sp.pillY : sp.pillY + badgeH}
-                            stroke={sp.color}
-                            strokeWidth={1.1}
-                            strokeDasharray="2 3"
-                            opacity={0.65}
-                          />
-                          <rect
-                            x={sp.pillX}
-                            y={sp.pillY}
-                            width={badgeW}
-                            height={badgeH}
-                            rx={5}
-                            fill="rgba(11, 17, 30, 0.95)"
-                            stroke={sp.color}
-                            strokeWidth={1.3}
+                          <circle
+                            cx={sp.x}
+                            cy={zeroY}
+                            r={4.8}
+                            fill={sp.color}
+                            stroke="#0b111e"
+                            strokeWidth={1.6}
                           />
                           <text
-                            x={sp.pillX + badgeW / 2}
-                            y={sp.pillY + 15}
+                            x={Math.max(padL + 16, Math.min(svgW - padR - 16, sp.x))}
+                            y={sp.pillY}
                             textAnchor="middle"
                             fill={sp.color}
-                            className="font-mono text-[11.5px] font-bold"
+                            paintOrder="stroke"
+                            stroke="#0b111e"
+                            strokeWidth={4.5}
+                            strokeLinejoin="round"
+                            className="font-mono text-[12.5px] font-extrabold"
                           >
-                            ({sp.item.label}) {fmtComma(pt.tMs, 2)}ms
+                            {Number(pt.tMs.toFixed(2)).toString().replace('.', ',')}
                           </text>
                         </g>
                       )}
