@@ -2,6 +2,7 @@
 
 import React, { useMemo } from 'react';
 import {
+  generateNiceAmplitudeTicks,
   generateNiceTimeTicks,
   solveSinusoidal,
   solveSubProblems,
@@ -286,10 +287,15 @@ export default function PrintReportSheet({
     return rawList;
   }, [analysis, solvedSubProblems, maxTimeMs, yLimit]);
 
-  // Flexible, responsive X-axis scale ticks adapting automatically to maxTimeMs
+  // Flexible, responsive X-axis and Y-axis number scales adapting automatically to inputs
   const niceTimeScale = useMemo(
     () => generateNiceTimeTicks(maxTimeMs, 10),
     [maxTimeMs]
+  );
+
+  const niceYScale = useMemo(
+    () => generateNiceAmplitudeTicks(yLimit, 5.5),
+    [yLimit]
   );
 
   const effectiveWaveformLogs = useMemo(() => {
@@ -485,23 +491,27 @@ export default function PrintReportSheet({
                   </linearGradient>
                 </defs>
 
-                {/* Horizontal Graticule Gridlines */}
-                {[-1, -0.75, -0.5, -0.25, 0, 0.25, 0.5, 0.75, 1].map((f) => {
-                  const isMajor =
-                    f === -1 || f === -0.5 || f === 0 || f === 0.5 || f === 1;
+                {/* Flexible Horizontal Graticule Gridlines matching Y-Axis Number Scale */}
+                {niceYScale.ticks.map((val) => {
+                  const isZero = val === 0;
+                  const isNearPeak =
+                    Math.abs(Math.abs(val) - analysis.amplitude) <
+                    niceYScale.step * 0.08;
                   return (
                     <line
-                      key={`h-${f}`}
+                      key={`h-${val}`}
                       x1={padL}
-                      y1={mapY(f * analysis.amplitude)}
+                      y1={mapY(val)}
                       x2={svgW - padR}
-                      y2={mapY(f * analysis.amplitude)}
+                      y2={mapY(val)}
                       stroke={
-                        isMajor
+                        isZero
+                          ? 'rgba(148, 163, 184, 0.22)'
+                          : isNearPeak
                           ? 'rgba(148, 163, 184, 0.18)'
-                          : 'rgba(148, 163, 184, 0.08)'
+                          : 'rgba(148, 163, 184, 0.10)'
                       }
-                      strokeWidth={isMajor ? 1.1 : 0.8}
+                      strokeWidth={isZero || isNearPeak ? 1.1 : 0.85}
                     />
                   );
                 })}
@@ -565,17 +575,24 @@ export default function PrintReportSheet({
                   t (ms)
                 </text>
 
-                {/* Responsive Y-Axis Scale Ticks (-A, -0.5A, 0, +0.5A, +A), Auto-Yielding to Colored Answer Labels */}
-                {[1, 0.5, 0, -0.5, -1].map((factor) => {
-                  const val = factor * analysis.amplitude;
+                {/* Flexible Responsive Y-Axis Number Scale, Auto-Yielding to Colored 2-Decimal Answer Labels */}
+                {niceYScale.ticks.map((val) => {
                   const y = mapY(val);
-                  const isZero = factor === 0;
-                  const isPeak = Math.abs(factor) === 1;
+                  const isZero = val === 0;
+                  const isNearPeak =
+                    Math.abs(Math.abs(val) - analysis.amplitude) <
+                    niceYScale.step * 0.08;
                   const collidesWithAnswerY = plottablePoints.some(
-                    (sp) => sp.showYLabel && Math.abs(sp.adjYLabel - y) < 15.5
+                    (sp) => sp.showYLabel && Math.abs(sp.adjYLabel - y) < 13.5
                   );
+                  const formattedYTick = isZero
+                    ? '0'
+                    : niceYScale.decimals > 0
+                    ? val.toFixed(niceYScale.decimals)
+                    : String(Math.round(val));
+
                   return (
-                    <g key={`yscale-${factor}`}>
+                    <g key={`yscale-${val}`}>
                       {!isZero && (
                         <line
                           x1={padL - 4.5}
@@ -583,21 +600,25 @@ export default function PrintReportSheet({
                           x2={padL + 4.5}
                           y2={y}
                           stroke="#94a3b8"
-                          strokeWidth={1.4}
+                          strokeWidth={1.3}
                         />
                       )}
                       {!collidesWithAnswerY && (
                         <text
                           x={padL - 11}
-                          y={y + 4.5}
+                          y={y + 4.2}
                           textAnchor="end"
+                          paintOrder="stroke"
+                          stroke="#0b111e"
+                          strokeWidth={3.5}
+                          strokeLinejoin="round"
                           className={`font-mono ${
-                            isPeak || isZero
+                            isNearPeak || isZero
                               ? 'fill-slate-200 text-[12px] font-bold'
-                              : 'fill-slate-400 text-[11px] font-semibold'
+                              : 'fill-slate-300 text-[11.5px] font-semibold'
                           }`}
                         >
-                          {isZero ? '0' : `${val.toFixed(2)}${unitSymbol}`}
+                          {formattedYTick}
                         </text>
                       )}
                     </g>

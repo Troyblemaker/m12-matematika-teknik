@@ -1538,3 +1538,41 @@ export function generateNiceTimeTicks(
 
   return { step, decimals, ticks };
 }
+
+/**
+ * Generates clean, symmetric 1-2-5 nice-step Y-axis ticks across [-yLimit, +yLimit]
+ * that scale flexibly for any wave amplitude (e.g., 5 A -> -6..6, 30 A -> -35..35, 340 V -> -400..400).
+ */
+export function generateNiceAmplitudeTicks(
+  yLimit: number,
+  targetHalfCount = 5.5
+): { step: number; decimals: number; ticks: number[] } {
+  if (!Number.isFinite(yLimit) || yLimit <= 0) {
+    return { step: 2, decimals: 0, ticks: [-6, -4, -2, 0, 2, 4, 6] };
+  }
+
+  const rawStep = yLimit / Math.max(2, targetHalfCount);
+  const exp = Math.floor(Math.log10(rawStep));
+  const base = Math.pow(10, exp);
+  const norm = rawStep / base;
+
+  let niceMult = 1;
+  if (norm <= 1.5) niceMult = 1;
+  else if (norm <= 3.5) niceMult = 2;
+  else if (norm <= 7.5) niceMult = 5;
+  else niceMult = 10;
+
+  const step = niceMult * base;
+  const stepExp = Math.floor(Math.log10(step) + 1e-9);
+  const decimals = stepExp < 0 ? Math.min(4, Math.abs(stepExp)) : 0;
+
+  const maxBound = yLimit * 0.985;
+  const halfSteps = Math.floor((maxBound + step * 1e-6) / step);
+  const ticks: number[] = [];
+  for (let i = -halfSteps; i <= halfSteps; i++) {
+    const val = i === 0 ? 0 : Number((i * step).toFixed(decimals + 2));
+    ticks.push(val);
+  }
+
+  return { step, decimals, ticks };
+}

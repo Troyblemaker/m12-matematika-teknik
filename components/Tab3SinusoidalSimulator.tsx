@@ -17,6 +17,7 @@ import {
 import {
   buildDefaultSubProblems,
   evaluateWaveAt,
+  generateNiceAmplitudeTicks,
   generateNiceTimeTicks,
   generateWaveformPoints,
   solveSinusoidal,
@@ -558,13 +559,16 @@ export default function Tab3SinusoidalSimulator({
     }
   };
 
-  // Flexible, responsive X-axis scale ticks adapting automatically to maxTimeMs
+  // Flexible, responsive X-axis and Y-axis number scales adapting automatically to inputs
   const niceTimeScale = useMemo(
     () => generateNiceTimeTicks(maxTimeMs, 10),
     [maxTimeMs]
   );
 
-  const majorVoltageFactors = [-1.0, -0.75, -0.5, -0.25, 0, 0.25, 0.5, 0.75, 1.0];
+  const niceYScale = useMemo(
+    () => generateNiceAmplitudeTicks(yLimit, 5.5),
+    [yLimit]
+  );
 
   return (
     <div className="space-y-5 sm:space-y-7">
@@ -874,22 +878,26 @@ export default function Tab3SinusoidalSimulator({
                   strokeWidth={1}
                 />
 
-                {/* Major Horizontal Gridlines & Non-Colliding Y-Axis Scale Numbers */}
-                {majorVoltageFactors.map((factor) => {
-                  const val = factor * analysis.amplitude;
+                {/* Flexible Responsive Y-Axis Scale Gridlines, Tick Marks & Numbers */}
+                {niceYScale.ticks.map((val) => {
                   const y = mapY(val);
-                  const isZeroAxis = factor === 0;
-                  const isPeak = Math.abs(factor) === 1.0;
-                  const isHalfOrMajor =
-                    isZeroAxis || isPeak || Math.abs(factor) === 0.5;
+                  const isZeroAxis = val === 0;
+                  const isNearPeak =
+                    Math.abs(Math.abs(val) - analysis.amplitude) <
+                    niceYScale.step * 0.08;
                   const collidesWithAnswerY =
                     showKeyMarkers &&
                     plottableSubProblems.some(
-                      (sp) => sp.showYLabel && Math.abs(sp.adjYLabel - y) < 14
+                      (sp) => sp.showYLabel && Math.abs(sp.adjYLabel - y) < 13
                     );
+                  const formattedYTick = isZeroAxis
+                    ? '0'
+                    : niceYScale.decimals > 0
+                    ? val.toFixed(niceYScale.decimals)
+                    : String(Math.round(val));
 
                   return (
-                    <g key={`major-h-${factor}`}>
+                    <g key={`scale-y-${val}`}>
                       <line
                         x1={padLeft}
                         y1={y}
@@ -897,26 +905,40 @@ export default function Tab3SinusoidalSimulator({
                         y2={y}
                         stroke={
                           isZeroAxis
-                            ? 'rgba(226, 232, 240, 0.5)'
-                            : isPeak
+                            ? 'rgba(226, 232, 240, 0.55)'
+                            : isNearPeak
                             ? 'rgba(148, 163, 184, 0.22)'
                             : 'rgba(148, 163, 184, 0.11)'
                         }
                         strokeWidth={isZeroAxis ? 1.6 : 1}
                         strokeDasharray={isZeroAxis ? undefined : '4 4'}
                       />
-                      {isHalfOrMajor && !collidesWithAnswerY && (
+                      {!isZeroAxis && (
+                        <line
+                          x1={padLeft - 4}
+                          y1={y}
+                          x2={padLeft + 4}
+                          y2={y}
+                          stroke="rgba(226, 232, 240, 0.55)"
+                          strokeWidth={1.2}
+                        />
+                      )}
+                      {!collidesWithAnswerY && (
                         <text
                           x={padLeft - 10}
                           y={y + 4}
                           textAnchor="end"
+                          paintOrder="stroke"
+                          stroke="#0b111e"
+                          strokeWidth={3.5}
+                          strokeLinejoin="round"
                           className={`font-mono text-[11px] ${
-                            isZeroAxis || isPeak
-                              ? 'fill-[#cbd5e1] font-semibold'
-                              : 'fill-[#64748b]'
+                            isZeroAxis || isNearPeak
+                              ? 'fill-[#e2e8f0] font-semibold'
+                              : 'fill-[#94a3b8]'
                           }`}
                         >
-                          {isZeroAxis ? '0' : `${val.toFixed(2)}${unitSymbol}`}
+                          {formattedYTick}
                         </text>
                       )}
                     </g>
