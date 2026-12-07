@@ -118,10 +118,10 @@ select.cafe-input option {
   }
 }
 
-/* Dedicated A4 Landscape Print Layout (2-Page for Tab 3, 1-Page for Tabs 1 & 2) */
+/* Dedicated A4 Landscape Print Layout (Strict 2-Page Max for Tab 3, 1-Page for Tabs 1 & 2) */
 @page {
   size: A4 landscape;
-  margin: 6mm 8mm;
+  margin: 5mm 7mm;
 }
 
 @media print {
@@ -148,12 +148,15 @@ select.cafe-input option {
   .print-only-a4 {
     display: block !important;
     width: 100% !important;
-    max-width: 281mm !important;
+    max-width: 283mm !important;
     margin: 0 auto !important;
   }
 
   .print-page {
     width: 100% !important;
+    max-height: 196mm !important;
+    overflow: hidden !important;
+    box-sizing: border-box !important;
     page-break-inside: avoid !important;
     break-inside: avoid !important;
   }

@@ -1213,8 +1213,41 @@ export function solveSubProblems(
       : analysis.phaseSign === '+'
       ? ` + ${absPhiStr}`
       : ` - ${absPhiStr}`;
+  const phiSymbolicTerm =
+    analysis.phaseSign === '0' || parsedPhiDec.isZero()
+      ? ''
+      : analysis.phaseSign === '+'
+      ? ' + φ'
+      : ' - φ';
   const omegaStrShort = omegaDec.toFixed(4);
   let plotColorIdx = 0;
+
+  // Helper to show explicit algebraic transposition vertically (1 '=' per line) when solving ωt ± φ = angle (mod 2π)
+  const buildTransposedSteps = (
+    angleStr: string,
+    angleDec: Decimal,
+    finalThetaDec: Decimal
+  ): string[] => {
+    const finalStr = fmtDec11(finalThetaDec);
+    if (phiTerm === '') {
+      const diffMod = finalThetaDec.minus(angleDec);
+      if (diffMod.abs().lessThan('1e-9')) {
+        return angleStr === finalStr ? [] : [`= ${finalStr}`];
+      }
+      const modOp = diffMod.isPositive() ? ' + 2π' : ' - 2π';
+      return [`= ${angleStr}${modOp}`, `= ${finalStr}`];
+    }
+
+    const movePhiOp = analysis.phaseSign === '+' ? ` - ${absPhiStr}` : ` + ${absPhiStr}`;
+    const rawDec = angleDec.minus(phiSignedDec);
+    const wrapDiff = finalThetaDec.minus(rawDec);
+    let wrapTerm = '';
+    if (wrapDiff.greaterThan('1')) wrapTerm = ' + 2π';
+    else if (wrapDiff.lessThan('-1')) wrapTerm = ' - 2π';
+
+    const rhsExpr = `${angleStr}${movePhiOp}${wrapTerm}`;
+    return [`${cleanOmega}t = ${rhsExpr}`, `= ${finalStr}`];
+  };
 
   return items.map((item) => {
     if (item.type === 'params') {
@@ -1231,10 +1264,12 @@ export function solveSubProblems(
       const omegaSteps = /[πpi*/+-]/i.test(cleanOmega)
         ? [`ω = ${cleanOmega}`, `= ${fmtDec11(omegaDec)} rad/s`]
         : [`ω = ${cleanOmega} rad/s`];
+
       const phiSteps = phiSignedDec.isZero()
         ? [`φ = 0 rad`, `= 0°`]
         : [
-            `φ = ${fmtDecTrim11(phiSignedDec)} × (180° / π)`,
+            `φ = φ_rad × (180° / π)`,
+            `= ${fmtDecTrim11(phiSignedDec)} × (180° / π)`,
             `= ${phiDeg11}°`,
             `= ${analysis.phiDmsFormatted}`,
           ];
@@ -1247,10 +1282,12 @@ export function solveSubProblems(
         formulaLine: `T = 2π/ω, f = 1/T, φ = ${fmtDecTrim11(phiSignedDec)} × 180°/π`,
         detailSteps: [
           ...omegaSteps,
-          `T = 2π / ${cleanOmega}`,
+          `T = 2π / ω`,
+          `= 2π / ${cleanOmega}`,
           `= ${periodSStr} s`,
           `= ${periodMsStr} ms`,
-          `f = 1 / ${periodSStr}`,
+          `f = 1 / T`,
+          `= 1 / ${periodSStr}`,
           `= ${freqStr} Hz`,
           ...phiSteps,
         ],
@@ -1278,16 +1315,21 @@ export function solveSubProblems(
         ? `(${fmtDec11(trigValDec)})`
         : fmtDec11(trigValDec);
 
-      const steps: string[] = [
-        `t = ${tMsStr} ms`,
-        `= ${tSecStr} s`,
-        `${varName}(${tSecStr}) = ${analysis.amplitude} ${fn}(${cleanOmega}(${tSecStr})${phiTerm})`,
-      ];
+      const steps: string[] =
+        tMs === 0
+          ? [`t = 0 ms`, `= 0 s`]
+          : [`t = ${tMsStr} ms`, `= ${tMsStr} / 1000 s`, `= ${tSecStr} s`];
+
+      steps.push(
+        `${varName}(t) = A ${fn}(ωt${phiSymbolicTerm})`,
+        `= ${analysis.amplitude} ${fn}(${cleanOmega}(${tSecStr})${phiTerm})`
+      );
       if (tMs !== 0 && phiTerm !== '') {
         steps.push(`= ${analysis.amplitude} ${fn}(${fmtDec11(omegaTimesTDec)}${phiTerm})`);
       }
+      const totalRadStr = tMs === 0 ? fmtDecTrim11(totalRadDec) : fmtDec11(totalRadDec);
       steps.push(
-        `= ${analysis.amplitude} ${fn}(${fmtDec11(totalRadDec)})`,
+        `= ${analysis.amplitude} ${fn}(${totalRadStr})`,
         `= ${analysis.amplitude} × ${trigFormatted}`,
         `= ${y11} ${unit}`
       );
@@ -1321,6 +1363,7 @@ export function solveSubProblems(
           shortAnswerText: `>|A|`,
           formulaLine: `|${target}| > ${analysis.amplitude} ${unit}`,
           detailSteps: [
+            `A ${fn}(ωt${phiSymbolicTerm}) = ${varName}`,
             `${analysis.amplitude} ${fn}(${cleanOmega}t${phiTerm}) = ${target}`,
             `|${target}| > ${analysis.amplitude} ${unit} (∅)`,
           ],
@@ -1353,25 +1396,23 @@ export function solveSubProblems(
       const tMs11 = fmtDec11(tMsDec);
       const tSec11 = fmtDec11(tSecDec);
 
-      const branchLines = useBranch1
-        ? [
-            `${cleanOmega}t${phiTerm} = ${invFn}(${ratioStr})`,
-            `= ${fmtDec11(invRadDec)}`,
-          ]
+      const branchAngleDec = useBranch1
+        ? invRadDec
         : fn === 'sin'
-        ? [
-            `${cleanOmega}t${phiTerm} = π - ${invFn}(${ratioStr})`,
-            `= ${fmtDec11(DECIMAL_PI.minus(invRadDec))}`,
-          ]
-        : [
-            `${cleanOmega}t${phiTerm} = 2π - ${invFn}(${ratioStr})`,
-            `= ${fmtDec11(twoPiDec.minus(invRadDec))}`,
-          ];
+        ? DECIMAL_PI.minus(invRadDec)
+        : twoPiDec.minus(invRadDec);
+      const branchAngleStr = fmtDec11(branchAngleDec);
+      const branchSymbolic = useBranch1
+        ? `${invFn}(${ratioStr})`
+        : fn === 'sin'
+        ? `π - ${invFn}(${ratioStr})`
+        : `2π - ${invFn}(${ratioStr})`;
 
-      const isolateOmegaT =
-        phiTerm === ''
-          ? []
-          : [`${cleanOmega}t = ${fmtDec11(minThetaDec)}`];
+      const transposedSteps = buildTransposedSteps(
+        branchAngleStr,
+        branchAngleDec,
+        minThetaDec
+      );
 
       return {
         item,
@@ -1380,11 +1421,13 @@ export function solveSubProblems(
         shortAnswerText: `${tMsDec.toFixed(3)} ms`,
         formulaLine: `t = ${fmtDec11(minThetaDec)} / ${omegaStrShort}`,
         detailSteps: [
+          `A ${fn}(ωt${phiSymbolicTerm}) = ${varName}`,
           `${analysis.amplitude} ${fn}(${cleanOmega}t${phiTerm}) = ${target}`,
           `${fn}(${cleanOmega}t${phiTerm}) = ${target} / ${analysis.amplitude}`,
           `= ${ratioStr}`,
-          ...branchLines,
-          ...isolateOmegaT,
+          `${cleanOmega}t${phiTerm} = ${branchSymbolic}`,
+          `= ${branchAngleStr}`,
+          ...transposedSteps,
           `t = ${fmtDec11(minThetaDec)} / ${cleanOmega}`,
           `= ${tSec11} s`,
           `= ${tMs11} ms`,
@@ -1401,6 +1444,8 @@ export function solveSubProblems(
 
     if (item.type === 'time_at_max') {
       const peakAngleDec = fn === 'cos' ? new Decimal(0) : halfPiDec;
+      const peakAngleSym = fn === 'cos' ? '0' : 'π/2';
+      const peakAngleStr = fn === 'cos' ? '0' : fmtDec11(halfPiDec);
       const thetaMaxDec = positiveModulo2PiDecimal(peakAngleDec.minus(phiSignedDec));
       const tSecDec = thetaMaxDec.dividedBy(omegaDec);
       const tMsDec = tSecDec.times(1000);
@@ -1408,17 +1453,29 @@ export function solveSubProblems(
       const tMs11 = fmtDec11(tMsDec);
       const tSec11 = fmtDec11(tSecDec);
 
+      const peakLines =
+        fn === 'cos'
+          ? [`${cleanOmega}t${phiTerm} = 0`]
+          : [`${cleanOmega}t${phiTerm} = ${peakAngleSym}`, `= ${peakAngleStr}`];
+      const transposedSteps = buildTransposedSteps(
+        peakAngleStr,
+        peakAngleDec,
+        thetaMaxDec
+      );
+
       return {
         item,
         color,
         answerText: `${tMs11} ms (+${analysis.amplitude} ${unit})`,
         shortAnswerText: `${tMsDec.toFixed(3)} ms (+${analysis.amplitude} ${unit})`,
-        formulaLine: `t_max = (${fn === 'cos' ? '0' : 'π/2'} - (${fmtDecTrim11(phiSignedDec)})) / ${cleanOmega}`,
+        formulaLine: `t_max = (${peakAngleSym} - (${fmtDecTrim11(phiSignedDec)})) / ${cleanOmega}`,
         detailSteps: [
+          `A ${fn}(ωt${phiSymbolicTerm}) = A`,
           `${analysis.amplitude} ${fn}(${cleanOmega}t${phiTerm}) = ${analysis.amplitude}`,
-          `${fn}(${cleanOmega}t${phiTerm}) = 1`,
-          `${cleanOmega}t${phiTerm} = ${fn === 'cos' ? '0' : 'π/2'}`,
-          ...(phiTerm === '' ? [`= ${fmtDec11(thetaMaxDec)}`] : [`${cleanOmega}t = ${fmtDec11(thetaMaxDec)}`]),
+          `${fn}(${cleanOmega}t${phiTerm}) = ${analysis.amplitude} / ${analysis.amplitude}`,
+          `= 1`,
+          ...peakLines,
+          ...transposedSteps,
           `t = ${fmtDec11(thetaMaxDec)} / ${cleanOmega}`,
           `= ${tSec11} s`,
           `= ${tMs11} ms`,
@@ -1435,6 +1492,8 @@ export function solveSubProblems(
 
     if (item.type === 'time_at_min') {
       const troughAngleDec = fn === 'cos' ? DECIMAL_PI : threeHalfPiDec;
+      const troughAngleSym = fn === 'cos' ? 'π' : '3π/2';
+      const troughAngleStr = fmtDec11(troughAngleDec);
       const thetaMinDec = positiveModulo2PiDecimal(troughAngleDec.minus(phiSignedDec));
       const tSecDec = thetaMinDec.dividedBy(omegaDec);
       const tMsDec = tSecDec.times(1000);
@@ -1442,17 +1501,26 @@ export function solveSubProblems(
       const tMs11 = fmtDec11(tMsDec);
       const tSec11 = fmtDec11(tSecDec);
 
+      const transposedSteps = buildTransposedSteps(
+        troughAngleStr,
+        troughAngleDec,
+        thetaMinDec
+      );
+
       return {
         item,
         color,
         answerText: `${tMs11} ms (-${analysis.amplitude} ${unit})`,
         shortAnswerText: `${tMsDec.toFixed(3)} ms (-${analysis.amplitude} ${unit})`,
-        formulaLine: `t_min = (${fn === 'cos' ? 'π' : '3π/2'} - (${fmtDecTrim11(phiSignedDec)})) / ${cleanOmega}`,
+        formulaLine: `t_min = (${troughAngleSym} - (${fmtDecTrim11(phiSignedDec)})) / ${cleanOmega}`,
         detailSteps: [
+          `A ${fn}(ωt${phiSymbolicTerm}) = -A`,
           `${analysis.amplitude} ${fn}(${cleanOmega}t${phiTerm}) = -${analysis.amplitude}`,
-          `${fn}(${cleanOmega}t${phiTerm}) = -1`,
-          `${cleanOmega}t${phiTerm} = ${fn === 'cos' ? 'π' : '3π/2'}`,
-          ...(phiTerm === '' ? [`= ${fmtDec11(thetaMinDec)}`] : [`${cleanOmega}t = ${fmtDec11(thetaMinDec)}`]),
+          `${fn}(${cleanOmega}t${phiTerm}) = -${analysis.amplitude} / ${analysis.amplitude}`,
+          `= -1`,
+          `${cleanOmega}t${phiTerm} = ${troughAngleSym}`,
+          `= ${troughAngleStr}`,
+          ...transposedSteps,
           `t = ${fmtDec11(thetaMinDec)} / ${cleanOmega}`,
           `= ${tSec11} s`,
           `= ${tMs11} ms`,
@@ -1477,6 +1545,7 @@ export function solveSubProblems(
       return mod.lessThan('1e-12') ? DECIMAL_PI : mod;
     });
     const pickFirst = candidatesDec[0].lte(candidatesDec[1]);
+    const pickedAngleDec = pickFirst ? zeroAnglesDec[0] : zeroAnglesDec[1];
     const thetaZeroDec = pickFirst ? candidatesDec[0] : candidatesDec[1];
     const zeroSym =
       fn === 'cos'
@@ -1486,6 +1555,15 @@ export function solveSubProblems(
         : pickFirst
         ? '0'
         : 'π';
+    const pickedAngleStr = pickedAngleDec.isZero() ? '0' : fmtDec11(pickedAngleDec);
+    const zeroAngleLines = pickedAngleDec.isZero()
+      ? [`${cleanOmega}t${phiTerm} = 0`]
+      : [`${cleanOmega}t${phiTerm} = ${zeroSym}`, `= ${pickedAngleStr}`];
+    const transposedSteps = buildTransposedSteps(
+      pickedAngleStr,
+      pickedAngleDec,
+      thetaZeroDec
+    );
     const tSecDec = thetaZeroDec.dividedBy(omegaDec);
     const tMsDec = tSecDec.times(1000);
     const tMs = tMsDec.toNumber();
@@ -1499,10 +1577,11 @@ export function solveSubProblems(
       shortAnswerText: `${tMsDec.toFixed(3)} ms (0 ${unit})`,
       formulaLine: `t_zero = ${fmtDec11(thetaZeroDec)} / ${cleanOmega}`,
       detailSteps: [
+        `A ${fn}(ωt${phiSymbolicTerm}) = 0`,
         `${analysis.amplitude} ${fn}(${cleanOmega}t${phiTerm}) = 0`,
         `${fn}(${cleanOmega}t${phiTerm}) = 0`,
-        `${cleanOmega}t${phiTerm} = ${zeroSym}`,
-        ...(phiTerm === '' ? [`= ${fmtDec11(thetaZeroDec)}`] : [`${cleanOmega}t = ${fmtDec11(thetaZeroDec)}`]),
+        ...zeroAngleLines,
+        ...transposedSteps,
         `t = ${fmtDec11(thetaZeroDec)} / ${cleanOmega}`,
         `= ${tSec11} s`,
         `= ${tMs11} ms`,

@@ -106,11 +106,11 @@ export default function PrintReportSheet({
   // FULL-PAGE HERO OSCILLOSCOPE SVG DIMENSIONS (A4 Landscape Page 1 Main Focus)
   // ==========================================================================
   const svgW = 1100;
-  const svgH = 490;
+  const svgH = 470;
   const padL = 98;
   const padR = 206;
-  const padT = 46;
-  const padB = 46;
+  const padT = 44;
+  const padB = 44;
   const innerW = svgW - padL - padR;
   const innerH = svgH - padT - padB;
 
@@ -936,105 +936,124 @@ export default function PrintReportSheet({
 
       {/* ====================================================================
           TAB 3 — PAGE 2 OF 2 (A4 LANDSCAPE):
-          EXTENSIVE 11-DECIMAL ANALYSIS, FULL DERIVATIONS & EXPERIMENT LOG
+          UNIFIED PROBLEM DETAILS, STEP-BY-STEP FORMULA SOLUTIONS & LOG
          ==================================================================== */}
       {activeTab === 'sinusoidal' && (
-        <div className="print-page print-page-break space-y-2.5">
+        <div className="print-page print-page-break space-y-1.5">
           {/* Page 2 Compact Header Bar */}
-          <div className="bg-white border border-slate-200 rounded-xl px-4 py-1.5 shadow-sm flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <span className="font-extrabold text-[11px] text-slate-900">
+          <div className="bg-white border border-slate-200 rounded-xl px-3.5 py-1 shadow-sm flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <span className="font-extrabold text-[10.5px] text-slate-900">
                 Matematika Teknik (M12)
               </span>
               <span className="text-slate-300">|</span>
-              <span className="text-[10px] font-bold text-cyan-700">
-                Hasil Analisis Presisi 11 Desimal &amp; Uraian Langkah Perhitungan — {analysis.questionLabel}
+              <span className="text-[9.5px] font-bold text-cyan-700">
+                Penyelesaian &amp; Analisis Soal — {analysis.questionLabel}
               </span>
             </div>
-            <div className="flex items-center gap-2 font-mono text-[8.5px]">
+            <div className="flex items-center gap-2 font-mono text-[8px]">
               <span className="text-slate-600">
                 {displayStudent.nama} ({displayStudent.nim} • {displayStudent.kelas})
               </span>
-              <span className="border border-cyan-600 rounded-full px-2.5 py-0.5 font-bold text-cyan-800 bg-cyan-50">
+              <span className="border border-cyan-600 rounded-full px-2 py-0.5 font-bold text-cyan-800 bg-cyan-50">
                 Halaman 2 / 2
               </span>
             </div>
           </div>
 
-          {/* TIER 1: Detail & Parameter Soal (4 cols) + Hasil Analisis Jawaban Presisi 11 Desimal (8 cols) */}
-          <div className="grid grid-cols-12 gap-2.5 items-stretch">
-            {/* LEFT (4 cols): Problem Details & Full Wave Parameters */}
-            <div className="col-span-4 bg-white border border-slate-200 rounded-xl p-3 flex flex-col justify-between shadow-sm">
-              <div className="space-y-1.5">
-                <div className="border-b-2 border-cyan-600 pb-1">
-                  <h3 className="text-[10.5px] font-extrabold text-slate-900">
+          {/* TIER 1: Detail & Parameter Soal (3 cols) + Unified Penyelesaian & Jawaban Soal (9 cols) */}
+          <div className="grid grid-cols-12 gap-2 items-stretch">
+            {/* LEFT (3 cols): Problem Details & Full Wave Parameters */}
+            <div className="col-span-3 bg-white border border-slate-200 rounded-xl p-2.5 flex flex-col justify-between shadow-sm">
+              <div className="space-y-1">
+                <div className="border-b-2 border-cyan-600 pb-0.5">
+                  <h3 className="text-[9.5px] font-extrabold text-slate-900">
                     Detail &amp; Parameter Soal
                   </h3>
                 </div>
 
-                <div className="space-y-1.5 text-[8.5px]">
-                  <div className="grid grid-cols-2 gap-1.5">
+                <div className="space-y-1 text-[7.8px]">
+                  <div className="grid grid-cols-2 gap-1">
                     <div>
-                      <div className="text-[7px] text-slate-500 font-semibold">
+                      <div className="text-[6.5px] text-slate-500 font-semibold">
                         Nomor Soal
                       </div>
-                      <div className="border border-slate-200 rounded px-2 py-0.5 bg-slate-50 font-bold text-slate-900">
+                      <div className="border border-slate-200 rounded px-1.5 py-0.5 bg-slate-50 font-bold text-slate-900 truncate">
                         {analysis.questionLabel}
                       </div>
                     </div>
                     <div>
-                      <div className="text-[7px] text-slate-500 font-semibold">
+                      <div className="text-[6.5px] text-slate-500 font-semibold">
                         Besaran AC
                       </div>
-                      <div className="border border-slate-200 rounded px-2 py-0.5 bg-white font-semibold text-slate-900">
-                        {quantityName} — {varName}(t) [{unitSymbol}]
+                      <div className="border border-slate-200 rounded px-1.5 py-0.5 bg-white font-semibold text-slate-900 truncate">
+                        {quantityName} ({unitSymbol})
                       </div>
                     </div>
                   </div>
 
                   {sinusoidalParams.problemDetails && (
                     <div>
-                      <div className="text-[7px] text-slate-500 font-semibold">
+                      <div className="text-[6.5px] text-slate-500 font-semibold">
                         Keterangan / Detail Soal
                       </div>
-                      <div className="border border-slate-200 rounded px-2 py-1 bg-slate-50/50 text-[8px] text-slate-700 leading-snug">
+                      <div className="border border-slate-200 rounded px-1.5 py-0.5 bg-slate-50/50 text-[7px] text-slate-700 leading-tight line-clamp-4">
                         {sinusoidalParams.problemDetails}
                       </div>
                     </div>
                   )}
 
                   <div>
-                    <div className="text-[7px] text-slate-500 font-semibold">
-                      Persamaan Gelombang Sinusoidal
+                    <div className="text-[6.5px] text-slate-500 font-semibold">
+                      Persamaan Gelombang
                     </div>
-                    <div className="border border-cyan-200 rounded px-2 py-1 bg-cyan-50/70 font-mono text-[9.5px] font-extrabold text-cyan-950 text-center">
+                    <div className="border border-cyan-200 rounded px-1.5 py-0.5 bg-cyan-50/70 font-mono text-[8.2px] font-extrabold text-cyan-950 text-center">
                       {displayEquationComma}
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-3 gap-1.5">
+                  <div className="grid grid-cols-3 gap-1">
                     <div>
-                      <div className="text-[7px] text-slate-500 font-semibold">
-                        Amplitudo A
+                      <div className="text-[6.5px] text-slate-500 font-semibold">
+                        Amp. A
                       </div>
-                      <div className="border border-slate-200 rounded px-2 py-0.5 bg-white font-mono font-bold text-slate-900">
+                      <div className="border border-slate-200 rounded px-1 py-0.5 bg-white font-mono font-bold text-slate-900 text-[7.5px]">
                         {analysis.amplitude} {unitSymbol}
                       </div>
                     </div>
                     <div>
-                      <div className="text-[7px] text-slate-500 font-semibold">
-                        ω [notasi π]
+                      <div className="text-[6.5px] text-slate-500 font-semibold">
+                        ω [π]
                       </div>
-                      <div className="border border-slate-200 rounded px-2 py-0.5 bg-white font-mono font-bold text-slate-900">
+                      <div className="border border-slate-200 rounded px-1 py-0.5 bg-white font-mono font-bold text-slate-900 text-[7.5px]">
                         {analysis.omegaInput}
                       </div>
                     </div>
                     <div>
-                      <div className="text-[7px] text-slate-500 font-semibold">
+                      <div className="text-[6.5px] text-slate-500 font-semibold">
                         |φ| (rad)
                       </div>
-                      <div className="border border-slate-200 rounded px-2 py-0.5 bg-white font-mono font-bold text-slate-900">
+                      <div className="border border-slate-200 rounded px-1 py-0.5 bg-white font-mono font-bold text-slate-900 text-[7.5px]">
                         {analysis.phiRadUnsigned}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-1">
+                    <div>
+                      <div className="text-[6.5px] text-slate-500 font-semibold">
+                        Periode T
+                      </div>
+                      <div className="border border-slate-200 rounded px-1.5 py-0.5 bg-white font-mono font-bold text-slate-900 text-[7.4px]">
+                        {fmtComma(analysis.periodMs, 2)} ms
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[6.5px] text-slate-500 font-semibold">
+                        Frekuensi f
+                      </div>
+                      <div className="border border-slate-200 rounded px-1.5 py-0.5 bg-white font-mono font-bold text-slate-900 text-[7.4px]">
+                        {fmtComma(analysis.frequencyHz, 2)} Hz
                       </div>
                     </div>
                   </div>
@@ -1042,154 +1061,110 @@ export default function PrintReportSheet({
               </div>
 
               {/* Status Fase Box */}
-              <div className="mt-2 border border-slate-300 rounded-lg p-2 bg-slate-50">
-                <div className="text-[8.5px] font-extrabold text-slate-900 uppercase leading-tight">
-                  STATUS FASE: {analysis.phaseStatusLabel}
+              <div className="mt-1.5 border border-slate-300 rounded-lg p-1.5 bg-slate-50">
+                <div className="text-[7.5px] font-extrabold text-slate-900 uppercase leading-tight">
+                  STATUS: {analysis.phaseStatusLabel}
                 </div>
-                <div className="text-[7.8px] text-slate-600 leading-snug mt-0.5">
+                <div className="text-[7px] text-slate-600 leading-tight mt-0.5">
                   {statusNarrative}
                 </div>
               </div>
             </div>
 
-            {/* RIGHT (8 cols): Extensive 11-Decimal Sub-Problem Answer Cards */}
-            <div className="col-span-8 bg-white border border-slate-200 rounded-xl p-3 flex flex-col justify-between shadow-sm">
+            {/* RIGHT (9 cols): SINGLE UNIFIED BOX — Penyelesaian & Jawaban Soal */}
+            <div className="col-span-9 bg-white border border-slate-200 rounded-xl p-2.5 flex flex-col justify-between shadow-sm">
               <div>
-                <div className="border-b-2 border-cyan-600 pb-1 mb-2 flex items-center justify-between">
-                  <h3 className="text-[10.5px] font-extrabold text-slate-900">
-                    Hasil Analisis Jawaban Soal — Presisi 11 Desimal ({solvedSubProblems.length} Sub-Soal)
+                <div className="border-b-2 border-cyan-600 pb-0.5 mb-1.5 flex items-center justify-between">
+                  <h3 className="text-[9.5px] font-extrabold text-slate-900">
+                    Penyelesaian &amp; Jawaban Soal ({solvedSubProblems.length} Sub-Soal)
                   </h3>
                   <span className="text-[7.5px] font-mono text-slate-500">
-                    Engine: Decimal.js 50-Digit
+                    ({solvedSubProblems.map((s) => s.item.label).join(', ')})
                   </span>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2">
-                  {solvedSubProblems.map((sp) => (
+                <div
+                  className={`grid gap-1.5 ${
+                    solvedSubProblems.length <= 4 ? 'grid-cols-2' : 'grid-cols-3'
+                  }`}
+                >
+                  {solvedSubProblems.slice(0, 9).map((sp) => (
                     <div
                       key={sp.item.id}
                       style={{ borderLeftColor: sp.color }}
-                      className={`p-2 rounded-lg bg-slate-50/70 border border-slate-200 border-l-4 ${
-                        sp.item.type === 'params' ? 'col-span-2' : ''
-                      }`}
+                      className="p-1.5 rounded-lg bg-slate-50/70 border border-slate-200 border-l-[3px] space-y-0.5 min-w-0"
                     >
-                      <div className="text-[8px] text-slate-600 font-semibold leading-tight">
+                      <div className="text-[7.3px] text-slate-700 font-bold border-b border-slate-200/80 pb-0.5 leading-tight truncate">
                         ({sp.item.label}) {sp.item.prompt}
                       </div>
-                      <div className="font-mono font-extrabold text-slate-950 text-[9.5px] mt-0.5 leading-snug break-words">
-                        = {fmtCommaStr(sp.answerText)}
+                      <div className="grid grid-cols-[max-content_auto_minmax(0,1fr)] gap-x-1 gap-y-[1px] font-mono text-[6.8px] text-slate-800 leading-[1.22] tabular-nums items-baseline">
+                        {sp.detailSteps.map((line, i) => {
+                          const formatted = fmtCommaStr(line).trim();
+                          const isFinal =
+                            sp.item.type === 'params'
+                              ? i === sp.detailSteps.length - 1 ||
+                                !sp.detailSteps[i + 1].trimStart().startsWith('=')
+                              : i === sp.detailSteps.length - 1;
+                          const cls = isFinal ? 'font-extrabold text-slate-950' : '';
+                          const eqIdx = formatted.indexOf('=');
+
+                          if (eqIdx === -1) {
+                            return (
+                              <div key={i} className={`col-span-3 break-words ${cls}`}>
+                                {formatted}
+                              </div>
+                            );
+                          }
+
+                          const lhs = formatted.slice(0, eqIdx).trim();
+                          const rhs = formatted.slice(eqIdx + 1).trim();
+
+                          return (
+                            <React.Fragment key={i}>
+                              <span className={`text-right whitespace-nowrap ${cls}`}>
+                                {lhs}
+                              </span>
+                              <span className={`text-center ${cls}`}>=</span>
+                              <span className={`text-left break-words ${cls}`}>
+                                {rhs}
+                              </span>
+                            </React.Fragment>
+                          );
+                        })}
                       </div>
                     </div>
                   ))}
                 </div>
               </div>
-
-              <div className="mt-2 pt-1.5 border-t border-slate-100 text-[8px] text-slate-500 font-mono flex items-center justify-between">
-                <span>Periode T = {fmtComma(analysis.periodS, 4)} s ({fmtComma(analysis.periodMs, 2)} ms)</span>
-                <span>Frekuensi f = {fmtComma(analysis.frequencyHz, 2)} Hz</span>
-                <span>ω = {fmtComma(analysis.omegaRad, 6)} rad/s</span>
-              </div>
             </div>
           </div>
 
-          {/* TIER 2: Full-Width Penyelesaian Rumus Soal (Pure Vertical Math Steps, No Prose Text) */}
-          <div className="bg-white border border-slate-200 rounded-xl p-3 shadow-sm">
-            <div className="border-b-2 border-cyan-600 pb-1 mb-2 flex items-center justify-between">
-              <h3 className="text-[10.5px] font-extrabold text-slate-900">
-                Penyelesaian Rumus Soal ({solvedSubProblems.map((s) => s.item.label).join(', ')})
-              </h3>
-              <span className="text-[7.5px] font-mono text-slate-500">
-                Presisi 11 Desimal
-              </span>
-            </div>
-
-            <div
-              className={`grid gap-2 ${
-                solvedSubProblems.length <= 3
-                  ? 'grid-cols-3'
-                  : solvedSubProblems.length === 4
-                  ? 'grid-cols-4'
-                  : 'grid-cols-5'
-              }`}
-            >
-              {solvedSubProblems.slice(0, 10).map((sp) => (
-                <div
-                  key={sp.item.id}
-                  style={{ borderTopColor: sp.color }}
-                  className="border border-slate-200 border-t-[3px] rounded-lg p-2 bg-slate-50/50 space-y-1 min-w-0"
-                >
-                  <div
-                    className="font-mono text-[8.5px] font-extrabold border-b border-slate-200 pb-0.5 leading-tight"
-                    style={{ color: sp.item.type === 'params' ? '#0e7490' : '#0f172a' }}
-                  >
-                    ({sp.item.label})
-                  </div>
-                  <div className="grid grid-cols-[max-content_auto_minmax(0,1fr)] gap-x-1 gap-y-0.5 font-mono text-[6.8px] text-slate-800 leading-tight tabular-nums items-baseline">
-                    {sp.detailSteps.map((line, i) => {
-                      const formatted = fmtCommaStr(line).trim();
-                      const isFinal =
-                        sp.item.type === 'params'
-                          ? i === sp.detailSteps.length - 1 ||
-                            !sp.detailSteps[i + 1].trimStart().startsWith('=')
-                          : i === sp.detailSteps.length - 1;
-                      const cls = isFinal ? 'font-bold text-slate-950' : '';
-                      const eqIdx = formatted.indexOf('=');
-
-                      if (eqIdx === -1) {
-                        return (
-                          <div key={i} className={`col-span-3 break-words ${cls}`}>
-                            {formatted}
-                          </div>
-                        );
-                      }
-
-                      const lhs = formatted.slice(0, eqIdx).trim();
-                      const rhs = formatted.slice(eqIdx + 1).trim();
-
-                      return (
-                        <React.Fragment key={i}>
-                          <span className={`text-right whitespace-nowrap ${cls}`}>
-                            {lhs}
-                          </span>
-                          <span className={`text-center ${cls}`}>=</span>
-                          <span className={`text-left break-words ${cls}`}>
-                            {rhs}
-                          </span>
-                        </React.Fragment>
-                      );
-                    })}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* TIER 3: Full-Width Log Percobaan Gelombang Sinusoidal */}
-          <div className="bg-white border border-slate-200 rounded-xl p-3 shadow-sm">
-            <div className="border-b-2 border-cyan-600 pb-1 mb-1.5 flex items-center justify-between">
-              <h3 className="text-[10px] font-extrabold text-slate-900">
+          {/* TIER 2: Compact Full-Width Log Percobaan Gelombang Sinusoidal */}
+          <div className="bg-white border border-slate-200 rounded-xl p-2 shadow-sm">
+            <div className="border-b-2 border-cyan-600 pb-0.5 mb-1 flex items-center justify-between">
+              <h3 className="text-[9.5px] font-extrabold text-slate-900">
                 Log Percobaan Gelombang Sinusoidal AC
               </h3>
-              <span className="text-[8px] font-mono text-slate-500">
+              <span className="text-[7.5px] font-mono text-slate-500">
                 Total: {effectiveWaveformLogs.length} Percobaan
               </span>
             </div>
 
-            <table className="w-full border-collapse text-[8.2px]">
+            <table className="w-full border-collapse text-[7.6px]">
               <thead>
                 <tr className="bg-slate-50 text-slate-800 border-b border-slate-200 font-bold">
-                  <th className="py-1 px-2 text-left w-7">No</th>
-                  <th className="py-1 px-2 text-left">No. Soal</th>
-                  <th className="py-1 px-2 text-left">Besaran</th>
-                  <th className="py-1 px-2 text-left">Amplitudo (A)</th>
-                  <th className="py-1 px-2 text-left">ω (rad/s)</th>
-                  <th className="py-1 px-2 text-left">φ (rad / °)</th>
-                  <th className="py-1 px-2 text-left">Persamaan Gelombang</th>
-                  <th className="py-1 px-2 text-left">Status Fase</th>
+                  <th className="py-0.5 px-2 text-left w-7">No</th>
+                  <th className="py-0.5 px-2 text-left">No. Soal</th>
+                  <th className="py-0.5 px-2 text-left">Besaran</th>
+                  <th className="py-0.5 px-2 text-left">Amplitudo (A)</th>
+                  <th className="py-0.5 px-2 text-left">ω (rad/s)</th>
+                  <th className="py-0.5 px-2 text-left">φ (rad / °)</th>
+                  <th className="py-0.5 px-2 text-left">Persamaan Gelombang</th>
+                  <th className="py-0.5 px-2 text-left">Status Fase</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">
-                {effectiveWaveformLogs.slice(0, 6).map((log, idx) => {
+                {effectiveWaveformLogs.slice(0, 4).map((log, idx) => {
                   const isLag = log.phaseSign === '-';
                   const isLead = log.phaseSign === '+';
                   const unit = log.quantityType === 'i' ? 'A' : 'V';
