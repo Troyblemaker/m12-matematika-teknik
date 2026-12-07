@@ -240,11 +240,11 @@ export default function Tab3SinusoidalSimulator({
     onAddWaveformLog(entry);
   };
 
-  // Centerpiece SVG Dimensions & Padding (tuned for high-contrast readability on both mobile & desktop)
-  const svgWidth = 860;
+  // Centerpiece SVG Dimensions & Padding (tuned for high-contrast readability + right curve-end labels)
+  const svgWidth = 960;
   const svgHeight = 410;
   const padLeft = 86;
-  const padRight = 34;
+  const padRight = 182;
   const padTop = 36;
   const padBottom = 56;
   const innerW = svgWidth - padLeft - padRight;
@@ -1052,6 +1052,64 @@ export default function Tab3SinusoidalSimulator({
                   stroke="#22d3ee"
                   strokeWidth={3.2}
                 />
+
+                {/* Plain-Text Curve End Labels (No Box) at Right Tip of Reference & Blue Curves */}
+                {plotPoints.length > 0 &&
+                  (() => {
+                    const lastPt = plotPoints[plotPoints.length - 1];
+                    const endX = mapX(lastPt.tMs);
+                    const cleanOmega = analysis.omegaInput.trim().replace(/\s+/g, '');
+                    const cleanPhi = analysis.phiInput.trim().replace(/^[+-]/, '').trim();
+                    const isPhaseShifted =
+                      analysis.phaseSign !== '0' && analysis.phiRadUnsigned > 1e-12;
+                    const refLabel = `${varName} = ${analysis.amplitude} ${analysis.waveType}(${cleanOmega}t)`;
+                    const blueLabel = isPhaseShifted
+                      ? `${varName} = ${analysis.amplitude} ${analysis.waveType}(${cleanOmega}t ${analysis.phaseSign} ${cleanPhi})`
+                      : refLabel;
+
+                    let blueY = mapY(lastPt.vShifted);
+                    let refY = mapY(lastPt.vRef);
+                    const showSeparateRef = showRefWave && isPhaseShifted;
+
+                    if (showSeparateRef && Math.abs(blueY - refY) < 18) {
+                      const mid = (blueY + refY) / 2;
+                      if (blueY <= refY) {
+                        blueY = mid - 9.5;
+                        refY = mid + 9.5;
+                      } else {
+                        refY = mid - 9.5;
+                        blueY = mid + 9.5;
+                      }
+                    }
+
+                    blueY = Math.max(padTop + 12, Math.min(svgHeight - padBottom - 8, blueY));
+                    refY = Math.max(padTop + 12, Math.min(svgHeight - padBottom - 8, refY));
+
+                    return (
+                      <g>
+                        {showSeparateRef && (
+                          <text
+                            x={endX + 8}
+                            y={refY + 4}
+                            textAnchor="start"
+                            fill="#94a3b8"
+                            className="font-mono text-[11px] font-semibold"
+                          >
+                            {refLabel}
+                          </text>
+                        )}
+                        <text
+                          x={endX + 8}
+                          y={blueY + 4}
+                          textAnchor="start"
+                          fill="#22d3ee"
+                          className="font-mono text-[11px] font-bold"
+                        >
+                          {blueLabel}
+                        </text>
+                      </g>
+                    );
+                  })()}
 
                 {/* ============================================================
                     DYNAMIC SUB-PROBLEM MARKERS & DASHED PROJECTION LINES
@@ -1899,32 +1957,64 @@ export default function Tab3SinusoidalSimulator({
                   className="cafe-input w-full px-3 py-2 sm:py-1.5 text-base sm:text-xs rounded-lg placeholder-[#9ca3af]/40"
                 />
 
-                {/* Row 3: Vertical Top-to-Bottom Formula Derivation (Zero Prose Text) */}
-                <div className="flex flex-col gap-0.5 px-3 py-2.5 rounded-lg bg-[#18181c] border border-white/[0.08] font-mono tabular-nums min-w-0 overflow-hidden">
-                  {sp.detailSteps.map((stepLine, idx) => {
-                    const isFinalStep =
-                      sp.item.type === 'params' ||
-                      idx === sp.detailSteps.length - 1;
-                    return (
-                      <div
-                        key={idx}
-                        className={`break-words leading-relaxed ${
-                          sp.isError
-                            ? 'text-xs text-red-400 font-bold'
-                            : isFinalStep
-                            ? 'text-xs sm:text-[13px] font-bold'
-                            : 'text-[11.5px] text-[#c4c9cf]'
-                        }`}
-                        style={
-                          !sp.isError && isFinalStep
-                            ? { color: sp.color }
-                            : undefined
-                        }
-                      >
-                        {stepLine}
-                      </div>
-                    );
-                  })}
+                {/* Row 3: Vertically Aligned Formula Derivation (= straight down, no repeated LHS) */}
+                <div className="px-3 py-2.5 rounded-lg bg-[#18181c] border border-white/[0.08] font-mono tabular-nums min-w-0 overflow-x-auto">
+                  <div className="grid grid-cols-[max-content_auto_minmax(0,1fr)] gap-x-1.5 gap-y-0.5 items-baseline">
+                    {sp.detailSteps.map((stepLine, idx) => {
+                      const trimmed = stepLine.trim();
+                      const isFinalStep =
+                        sp.item.type === 'params'
+                          ? idx === sp.detailSteps.length - 1 ||
+                            !sp.detailSteps[idx + 1].trimStart().startsWith('=')
+                          : idx === sp.detailSteps.length - 1;
+                      const rowClass = sp.isError
+                        ? 'text-xs text-red-400 font-bold'
+                        : isFinalStep
+                        ? 'text-xs sm:text-[13px] font-bold'
+                        : 'text-[11.5px] text-[#c4c9cf]';
+                      const rowStyle =
+                        !sp.isError && isFinalStep ? { color: sp.color } : undefined;
+
+                      const eqIdx = trimmed.indexOf('=');
+                      if (eqIdx === -1) {
+                        return (
+                          <div
+                            key={idx}
+                            className={`col-span-3 break-words leading-relaxed ${rowClass}`}
+                            style={rowStyle}
+                          >
+                            {trimmed}
+                          </div>
+                        );
+                      }
+
+                      const lhs = trimmed.slice(0, eqIdx).trim();
+                      const rhs = trimmed.slice(eqIdx + 1).trim();
+
+                      return (
+                        <React.Fragment key={idx}>
+                          <span
+                            className={`text-right whitespace-nowrap leading-relaxed ${rowClass}`}
+                            style={rowStyle}
+                          >
+                            {lhs}
+                          </span>
+                          <span
+                            className={`text-center select-none leading-relaxed ${rowClass}`}
+                            style={rowStyle}
+                          >
+                            =
+                          </span>
+                          <span
+                            className={`text-left break-words leading-relaxed ${rowClass}`}
+                            style={rowStyle}
+                          >
+                            {rhs}
+                          </span>
+                        </React.Fragment>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
             ))}

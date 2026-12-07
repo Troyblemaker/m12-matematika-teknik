@@ -1228,14 +1228,15 @@ export function solveSubProblems(
       const periodMsStr = fmtDecTrim11(periodMsDec);
       const freqStr = fmtDecTrim11(freqHzDec);
       const phiDeg11 = fmtDec11(phiDegSignedDec);
-      const omegaLine = /[πpi*/+-]/i.test(cleanOmega)
-        ? `ω = ${cleanOmega} = ${fmtDec11(omegaDec)} rad/s`
-        : `ω = ${cleanOmega} rad/s`;
+      const omegaSteps = /[πpi*/+-]/i.test(cleanOmega)
+        ? [`ω = ${cleanOmega}`, `= ${fmtDec11(omegaDec)} rad/s`]
+        : [`ω = ${cleanOmega} rad/s`];
       const phiSteps = phiSignedDec.isZero()
-        ? [`φ = 0 rad = 0°`]
+        ? [`φ = 0 rad`, `= 0°`]
         : [
             `φ = ${fmtDecTrim11(phiSignedDec)} × (180° / π)`,
-            `φ = ${phiDeg11}° (${analysis.phiDmsFormatted})`,
+            `= ${phiDeg11}°`,
+            `= ${analysis.phiDmsFormatted}`,
           ];
 
       return {
@@ -1245,9 +1246,12 @@ export function solveSubProblems(
         shortAnswerText: `T = ${periodMsDec.toFixed(2)} ms | f = ${freqHzDec.toFixed(2)} Hz | φ = ${phiDegSignedDec.toFixed(2)}°`,
         formulaLine: `T = 2π/ω, f = 1/T, φ = ${fmtDecTrim11(phiSignedDec)} × 180°/π`,
         detailSteps: [
-          omegaLine,
-          `T = 2π / ${cleanOmega} = ${periodSStr} s (${periodMsStr} ms)`,
-          `f = 1 / ${periodSStr} = ${freqStr} Hz`,
+          ...omegaSteps,
+          `T = 2π / ${cleanOmega}`,
+          `= ${periodSStr} s`,
+          `= ${periodMsStr} ms`,
+          `f = 1 / ${periodSStr}`,
+          `= ${freqStr} Hz`,
           ...phiSteps,
         ],
         plotPoint: null,
@@ -1275,7 +1279,8 @@ export function solveSubProblems(
         : fmtDec11(trigValDec);
 
       const steps: string[] = [
-        `t = ${tMsStr} ms = ${tSecStr} s`,
+        `t = ${tMsStr} ms`,
+        `= ${tSecStr} s`,
         `${varName}(${tSecStr}) = ${analysis.amplitude} ${fn}(${cleanOmega}(${tSecStr})${phiTerm})`,
       ];
       if (tMs !== 0 && phiTerm !== '') {
@@ -1351,17 +1356,22 @@ export function solveSubProblems(
       const branchLines = useBranch1
         ? [
             `${cleanOmega}t${phiTerm} = ${invFn}(${ratioStr})`,
-            `${cleanOmega}t${phiTerm} = ${fmtDec11(invRadDec)}`,
+            `= ${fmtDec11(invRadDec)}`,
           ]
         : fn === 'sin'
         ? [
             `${cleanOmega}t${phiTerm} = π - ${invFn}(${ratioStr})`,
-            `${cleanOmega}t${phiTerm} = ${fmtDec11(DECIMAL_PI.minus(invRadDec))}`,
+            `= ${fmtDec11(DECIMAL_PI.minus(invRadDec))}`,
           ]
         : [
             `${cleanOmega}t${phiTerm} = 2π - ${invFn}(${ratioStr})`,
-            `${cleanOmega}t${phiTerm} = ${fmtDec11(twoPiDec.minus(invRadDec))}`,
+            `= ${fmtDec11(twoPiDec.minus(invRadDec))}`,
           ];
+
+      const isolateOmegaT =
+        phiTerm === ''
+          ? []
+          : [`${cleanOmega}t = ${fmtDec11(minThetaDec)}`];
 
       return {
         item,
@@ -1371,11 +1381,13 @@ export function solveSubProblems(
         formulaLine: `t = ${fmtDec11(minThetaDec)} / ${omegaStrShort}`,
         detailSteps: [
           `${analysis.amplitude} ${fn}(${cleanOmega}t${phiTerm}) = ${target}`,
-          `${fn}(${cleanOmega}t${phiTerm}) = ${target} / ${analysis.amplitude} = ${ratioStr}`,
+          `${fn}(${cleanOmega}t${phiTerm}) = ${target} / ${analysis.amplitude}`,
+          `= ${ratioStr}`,
           ...branchLines,
-          `${cleanOmega}t = ${fmtDec11(minThetaDec)}`,
+          ...isolateOmegaT,
           `t = ${fmtDec11(minThetaDec)} / ${cleanOmega}`,
-          `t = ${tSec11} s = ${tMs11} ms`,
+          `= ${tSec11} s`,
+          `= ${tMs11} ms`,
         ],
         plotPoint: {
           tMs,
@@ -1406,9 +1418,10 @@ export function solveSubProblems(
           `${analysis.amplitude} ${fn}(${cleanOmega}t${phiTerm}) = ${analysis.amplitude}`,
           `${fn}(${cleanOmega}t${phiTerm}) = 1`,
           `${cleanOmega}t${phiTerm} = ${fn === 'cos' ? '0' : 'π/2'}`,
-          `${cleanOmega}t = ${fmtDec11(thetaMaxDec)}`,
+          ...(phiTerm === '' ? [`= ${fmtDec11(thetaMaxDec)}`] : [`${cleanOmega}t = ${fmtDec11(thetaMaxDec)}`]),
           `t = ${fmtDec11(thetaMaxDec)} / ${cleanOmega}`,
-          `t = ${tSec11} s = ${tMs11} ms`,
+          `= ${tSec11} s`,
+          `= ${tMs11} ms`,
         ],
         plotPoint: {
           tMs,
@@ -1439,9 +1452,10 @@ export function solveSubProblems(
           `${analysis.amplitude} ${fn}(${cleanOmega}t${phiTerm}) = -${analysis.amplitude}`,
           `${fn}(${cleanOmega}t${phiTerm}) = -1`,
           `${cleanOmega}t${phiTerm} = ${fn === 'cos' ? 'π' : '3π/2'}`,
-          `${cleanOmega}t = ${fmtDec11(thetaMinDec)}`,
+          ...(phiTerm === '' ? [`= ${fmtDec11(thetaMinDec)}`] : [`${cleanOmega}t = ${fmtDec11(thetaMinDec)}`]),
           `t = ${fmtDec11(thetaMinDec)} / ${cleanOmega}`,
-          `t = ${tSec11} s = ${tMs11} ms`,
+          `= ${tSec11} s`,
+          `= ${tMs11} ms`,
         ],
         plotPoint: {
           tMs,
@@ -1488,9 +1502,10 @@ export function solveSubProblems(
         `${analysis.amplitude} ${fn}(${cleanOmega}t${phiTerm}) = 0`,
         `${fn}(${cleanOmega}t${phiTerm}) = 0`,
         `${cleanOmega}t${phiTerm} = ${zeroSym}`,
-        `${cleanOmega}t = ${fmtDec11(thetaZeroDec)}`,
+        ...(phiTerm === '' ? [`= ${fmtDec11(thetaZeroDec)}`] : [`${cleanOmega}t = ${fmtDec11(thetaZeroDec)}`]),
         `t = ${fmtDec11(thetaZeroDec)} / ${cleanOmega}`,
-        `t = ${tSec11} s = ${tMs11} ms`,
+        `= ${tSec11} s`,
+        `= ${tMs11} ms`,
       ],
       plotPoint: {
         tMs,

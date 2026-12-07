@@ -105,11 +105,11 @@ export default function PrintReportSheet({
   // ==========================================================================
   // FULL-PAGE HERO OSCILLOSCOPE SVG DIMENSIONS (A4 Landscape Page 1 Main Focus)
   // ==========================================================================
-  const svgW = 1040;
+  const svgW = 1100;
   const svgH = 490;
   const padL = 98;
-  const padR = 54;
-  const padT = 50;
+  const padR = 206;
+  const padT = 46;
   const padB = 46;
   const innerW = svgW - padL - padR;
   const innerH = svgH - padT - padB;
@@ -557,20 +557,20 @@ export default function PrintReportSheet({
                 <line
                   x1={padL - 6}
                   y1={zeroY}
-                  x2={svgW - padR + 14}
+                  x2={svgW - padR + 12}
                   y2={zeroY}
                   stroke="#cbd5e1"
                   strokeWidth={1.8}
                 />
                 <polygon
-                  points={`${svgW - padR + 21},${zeroY} ${svgW - padR + 12},${zeroY - 4.5} ${svgW - padR + 12},${zeroY + 4.5}`}
+                  points={`${svgW - padR + 19},${zeroY} ${svgW - padR + 10},${zeroY - 4.5} ${svgW - padR + 10},${zeroY + 4.5}`}
                   fill="#cbd5e1"
                 />
                 <text
-                  x={svgW - padR + 18}
-                  y={zeroY - 12}
+                  x={svgW - padR}
+                  y={svgH - 10}
                   textAnchor="end"
-                  className="fill-white font-mono text-[14px] font-bold"
+                  className="fill-white font-mono text-[13.5px] font-bold"
                 >
                   t (ms)
                 </text>
@@ -686,33 +686,74 @@ export default function PrintReportSheet({
                   strokeWidth={3.8}
                 />
 
-                {/* Measured Wave Equation Label Pill — Placed cleanly in Top-Right Header Strip (Zero Overlap) */}
-                {(() => {
-                  const eqPillW = Math.max(245, Math.min(360, displayEquationComma.length * 8.6 + 26));
-                  const eqPillX = svgW - padR - eqPillW;
-                  return (
-                    <g>
-                      <rect
-                        x={eqPillX}
-                        y={8}
-                        width={eqPillW}
-                        height={26}
-                        rx={6}
-                        fill="rgba(8, 51, 68, 0.94)"
-                        stroke="#22d3ee"
-                        strokeWidth={1.2}
-                      />
-                      <text
-                        x={eqPillX + eqPillW / 2}
-                        y={25.5}
-                        textAnchor="middle"
-                        className="fill-cyan-300 font-mono text-[13px] font-bold"
-                      >
-                        {displayEquationComma}
-                      </text>
-                    </g>
-                  );
-                })()}
+                {/* Plain-Text Curve End Labels (No Box) at Right Tip of Reference & Blue Curves */}
+                {oneCyclePoints.length > 0 &&
+                  (() => {
+                    const lastPt = oneCyclePoints[oneCyclePoints.length - 1];
+                    const endX = mapX(lastPt.tMs);
+                    const cleanOmega = analysis.omegaInput.trim().replace(/\s+/g, '');
+                    const cleanPhi = analysis.phiInput.trim().replace(/^[+-]/, '').trim();
+                    const isPhaseShifted =
+                      analysis.phaseSign !== '0' && analysis.phiRadUnsigned > 1e-12;
+                    const refLabel = `${varName} = ${analysis.amplitude} ${analysis.waveType}(${cleanOmega}t)`;
+                    const blueLabel = isPhaseShifted
+                      ? `${varName} = ${analysis.amplitude} ${analysis.waveType}(${cleanOmega}t ${analysis.phaseSign} ${cleanPhi})`
+                      : refLabel;
+
+                    let blueY = mapY(lastPt.vMeasured);
+                    let refY = mapY(lastPt.vRef);
+
+                    if (isPhaseShifted && Math.abs(blueY - refY) < 20) {
+                      const mid = (blueY + refY) / 2;
+                      if (blueY <= refY) {
+                        blueY = mid - 10.5;
+                        refY = mid + 10.5;
+                      } else {
+                        refY = mid - 10.5;
+                        blueY = mid + 10.5;
+                      }
+                    }
+
+                    // Keep labels slightly clear of the X-axis arrow tip at zeroY
+                    if (Math.abs(blueY - zeroY) < 14) {
+                      blueY = blueY >= zeroY ? zeroY + 15 : zeroY - 15;
+                    }
+                    if (isPhaseShifted && Math.abs(refY - zeroY) < 14) {
+                      refY = refY >= zeroY ? zeroY + 15 : zeroY - 15;
+                    }
+                    if (isPhaseShifted && Math.abs(blueY - refY) < 19) {
+                      if (blueY <= refY) refY = blueY + 20;
+                      else blueY = refY + 20;
+                    }
+
+                    blueY = Math.max(padT + 12, Math.min(svgH - padB - 8, blueY));
+                    refY = Math.max(padT + 12, Math.min(svgH - padB - 8, refY));
+
+                    return (
+                      <g>
+                        {isPhaseShifted && (
+                          <text
+                            x={endX + 12}
+                            y={refY + 4.5}
+                            textAnchor="start"
+                            fill="#94a3b8"
+                            className="font-mono text-[12px] font-semibold"
+                          >
+                            {refLabel}
+                          </text>
+                        )}
+                        <text
+                          x={endX + 12}
+                          y={blueY + 4.5}
+                          textAnchor="start"
+                          fill="#22d3ee"
+                          className="font-mono text-[12.5px] font-bold"
+                        >
+                          {blueLabel}
+                        </text>
+                      </g>
+                    );
+                  })()}
 
                 {/* ALL DYNAMIC SUB-PROBLEM POINTS PLOTTED ON HERO GRAPH */}
                 {plottablePoints.map((sp) => {
@@ -1083,20 +1124,38 @@ export default function PrintReportSheet({
                   >
                     ({sp.item.label})
                   </div>
-                  <div className="font-mono text-[7.3px] text-slate-800 space-y-0.5 leading-snug break-words tabular-nums">
+                  <div className="grid grid-cols-[max-content_auto_minmax(0,1fr)] gap-x-1 gap-y-0.5 font-mono text-[6.8px] text-slate-800 leading-tight tabular-nums items-baseline">
                     {sp.detailSteps.map((line, i) => {
+                      const formatted = fmtCommaStr(line).trim();
                       const isFinal =
-                        sp.item.type === 'params' ||
-                        i === sp.detailSteps.length - 1;
+                        sp.item.type === 'params'
+                          ? i === sp.detailSteps.length - 1 ||
+                            !sp.detailSteps[i + 1].trimStart().startsWith('=')
+                          : i === sp.detailSteps.length - 1;
+                      const cls = isFinal ? 'font-bold text-slate-950' : '';
+                      const eqIdx = formatted.indexOf('=');
+
+                      if (eqIdx === -1) {
+                        return (
+                          <div key={i} className={`col-span-3 break-words ${cls}`}>
+                            {formatted}
+                          </div>
+                        );
+                      }
+
+                      const lhs = formatted.slice(0, eqIdx).trim();
+                      const rhs = formatted.slice(eqIdx + 1).trim();
+
                       return (
-                        <div
-                          key={i}
-                          className={
-                            isFinal ? 'font-bold text-slate-950' : ''
-                          }
-                        >
-                          {fmtCommaStr(line)}
-                        </div>
+                        <React.Fragment key={i}>
+                          <span className={`text-right whitespace-nowrap ${cls}`}>
+                            {lhs}
+                          </span>
+                          <span className={`text-center ${cls}`}>=</span>
+                          <span className={`text-left break-words ${cls}`}>
+                            {rhs}
+                          </span>
+                        </React.Fragment>
                       );
                     })}
                   </div>
